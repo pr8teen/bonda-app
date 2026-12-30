@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6c667">
+<meta name="referrer" content="no-referrer">
+<title>Bonda</title>
+<style>
+:root{--bg:#f6c667;--ink:#3a2414;--card:#fff6e0;--water:#2f8fce;--soft:#e9b04a}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:17px/1.45 ui-rounded,"SF Pro Rounded",Nunito,system-ui,sans-serif}
+main{max-width:430px;margin:auto;padding:20px 16px 40px;display:grid;gap:14px}
+[hidden]{display:none!important}
+h1{font-size:26px;margin:0}h2{font-size:18px;margin:0 0 8px}p{margin:0}
+.top{display:flex;justify-content:space-between;align-items:center}
+.card{background:var(--card);border-radius:20px;padding:16px}
+svg{width:100%;max-height:230px;display:block}
+#line{text-align:center;font-weight:700;font-size:19px;min-height:28px}
+button{font:inherit;font-weight:700;border:0;border-radius:14px;padding:14px;min-height:50px;background:var(--ink);color:#fff;width:100%;cursor:pointer}
+button.alt{background:var(--soft);color:var(--ink)}
+button.link{background:none;color:var(--ink);text-decoration:underline;width:auto;padding:8px;min-height:44px}
+button:disabled{opacity:.45}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--water);outline-offset:2px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stack{display:grid;gap:10px}
+input,textarea{font:inherit;width:100%;border:2px solid var(--soft);border-radius:12px;padding:12px;background:#fff;color:var(--ink)}
+textarea{min-height:92px;resize:vertical}
+small{opacity:.8}
+.num{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+#toast{position:fixed;left:16px;right:16px;bottom:20px;max-width:400px;margin:auto;background:var(--ink);color:#fff;border-radius:14px;padding:13px;text-align:center}
+@media (prefers-reduced-motion:no-preference){#body{animation:b 2.4s ease-in-out infinite;transform-origin:50% 100%}@keyframes b{50%{transform:scale(1.02,.98)}}}
+</style>
+</head>
+<body>
+<main>
+  <section id="setup" class="card stack" hidden>
+    <h1>Hello!</h1>
+    <label>Room code<br><input id="room" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="pet-..."></label>
+    <p>This phone belongs to</p>
+    <div class="row"><button data-role="her">Asmi</button><button data-role="me" class="alt">Refill guy</button></div>
+  </section>
+
+  <section id="home" class="stack" hidden>
+    <div class="top"><h1>Bonda</h1><small id="seen"></small></div>
+    <svg viewBox="0 0 240 150" role="img" aria-label="Bonda, the pet">
+      <defs>
+        <clipPath id="cl"><rect x="58" y="42" width="48" height="54" rx="19"/></clipPath>
+        <clipPath id="cr"><rect x="134" y="42" width="48" height="54" rx="19"/></clipPath>
+      </defs>
+      <g id="body" stroke="#3a2414" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M120 18V8M120 9q-14-8-18 1 8 6 18 0M120 9q14-8 18 1-8 6-18 0" fill="#7fb35a"/>
+        <path d="M120 18C170 18 205 40 212 74c20 10 18 42-6 48-20 18-52 22-86 22s-66-4-86-22c-24-6-26-38-6-48C35 40 70 18 120 18Z" fill="#fff6e0"/>
+        <g id="open">
+          <rect x="58" y="42" width="48" height="54" rx="19" fill="#fff"/><rect x="134" y="42" width="48" height="54" rx="19" fill="#fff"/>
+          <g stroke="none" fill="#2f8fce"><g clip-path="url(#cl)"><rect class="w" x="58" y="42" width="48" height="54"/></g><g clip-path="url(#cr)"><rect class="w" x="134" y="42" width="48" height="54"/></g></g>
+          <g stroke="none"><circle cx="82" cy="70" r="13" fill="#3a2414"/><circle cx="158" cy="70" r="13" fill="#3a2414"/><circle cx="87" cy="65" r="4.5" fill="#fff"/><circle cx="163" cy="65" r="4.5" fill="#fff"/></g>
+          <rect x="58" y="42" width="48" height="54" rx="19" fill="none"/><rect x="134" y="42" width="48" height="54" rx="19" fill="none"/>
+        </g>
+        <path id="shut" d="M64 74q18 14 36 0M140 74q18 14 36 0" fill="none"/>
+        <g stroke="none" fill="#f29a86"><ellipse cx="42" cy="101" rx="14" ry="9"/><ellipse cx="198" cy="101" rx="14" ry="9"/></g>
+        <path id="mouth" fill="none"/>
+      </g>
+    </svg>
+    <p id="line" role="status"></p>
+
+    <div id="her" class="stack">
+      <button id="drank">I drank</button>
+      <div class="row"><button id="empty" class="alt">Bottle empty</button><button id="poke" class="alt">Poke him</button></div>
+      <div class="card row"><p><span class="num" id="drinks">–</span><br>drinks today</p><p><span class="num" id="total">–</span><br>bottles so far</p></div>
+    </div>
+
+    <div id="me" class="stack">
+      <div class="card stack">
+        <h2 id="bottle">Bottle</h2>
+        <button id="filled">Filled</button>
+        <div class="row"><button id="omw" class="alt">On my way</button><button id="cant" class="alt">Not now</button></div>
+      </div>
+      <form class="card stack" id="noteForm">
+        <label for="note"><h2>Secret note of the day</h2></label>
+        <textarea id="note" maxlength="160" placeholder="You're the semicolon to my statement"></textarea>
+        <small id="noteInfo">She holds the pet for 5 seconds to read it. Sent after 6 pm, it counts for tomorrow.</small>
+        <button>Send note</button>
+      </form>
+      <form class="card stack" id="sayForm">
+        <label for="say"><h2>Make Bonda say it now</h2></label>
+        <input id="say" maxlength="80" placeholder="Oye Golendera, sip!">
+        <small>This pops up on her desk right away, so anyone nearby can read it.</small>
+        <button class="alt">Say it</button>
+      </form>
+    </div>
+    <button class="link" id="change">Change phone settings</button>
+  </section>
+</main>
+<div id="toast" role="status" hidden></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const HOST = 'https://ntfy.sh/', SULK_MIN = 120;
+let room = localStorage.room || '', role = localStorage.role || '', state = null, source;
+
+// A link such as index.html#pet-abc123 fills in the room code. It never leaves the phone.
+if (/^#pet-\w+$/.test(location.hash)) { $('room').value = location.hash.slice(1); history.replaceState(null, '', location.pathname); }
+
+let toastTimer;
+function toast(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 3000); }
+
+async function post(topic, body, headers) {
+  const r = await fetch(HOST + room + topic, { method: 'POST', body, headers });
+  if (!r.ok) throw new Error(r.status === 429 ? 'Too many messages. Wait a bit.' : 'Could not send. Try again.');
+}
+async function act(btn, topic, body, done, headers) {
+  btn.disabled = true;
+  try { await post(topic, body, headers); toast(done); return true; }
+  catch (e) { toast(e instanceof TypeError ? 'No internet. Not sent.' : e.message); return false; }
+  finally { setTimeout(() => btn.disabled = false, 1500); }
+}
+
+// The pet's screen only has plain letters.
+const plain = s => s.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014]/g, '-').replace(/\u2026/g, '...')
+  .normalize('NFKD').replace(/[^\x20-\x7e]+/g, ' ').replace(/ +/g, ' ').trim();
+
+const MOUTH = { cat: 'M106 104q7 9 14 0 7 9 14 0', big: 'M104 102h32q-3 18-16 18t-16-18Z', sad: 'M108 114q12-14 24 0', flat: 'M112 108h16', o: 'M115 108a5 5 0 1 0 10 0 5 5 0 1 0-10 0' };
+function render() {
+  const s = state, min = s && s.last ? Math.max(0, (Date.now() / 1000 - s.last) / 60) : 0;
+  // Her sips stay on her phone: his view only knows about the bottle.
+  const level = role === 'her' ? Math.max(0, 1 - min / SULK_MIN) : (s && s.called ? 0.12 : 1);
+  document.querySelectorAll('.w').forEach(w => w.setAttribute('transform', `translate(0 ${54 * (1 - level)})`));
+  const sleep = !!(s && s.asleep);
+  $('open').style.display = sleep ? 'none' : ''; $('shut').style.display = sleep ? '' : 'none';
+  let m = 'cat', line = 'All good here';
+  if (!s) line = 'Waiting for Bonda...';
+  else if (sleep) { m = 'o'; line = 'Zzz...'; }
+  else if (s.called) { m = 'o'; line = role === 'her' ? 'Refill called!' : 'Bottle is empty!'; }
+  else if (role === 'her') {
+    if (min < 10) { m = 'big'; line = 'Hydrated & happy'; }
+    else if (min < 40) line = 'Feeling good, golendera';
+    else if (min < 60) { m = 'flat'; line = 'Psst... sip?'; }
+    else if (min < 90) { m = 'sad'; line = 'Sip pls?'; }
+    else { m = 'sad'; line = 'A cactus drinks more than you'; }
+  }
+  $('mouth').setAttribute('d', MOUTH[m]); $('mouth').setAttribute('fill', m === 'big' ? '#3a2414' : 'none');
+  $('line').textContent = line;
+  $('drinks').textContent = s ? s.drinks : '–'; $('total').textContent = s ? s.total : '–';
+  $('bottle').textContent = s && s.called ? 'Refill needed' : 'No refill needed';
+  $('omw').disabled = $('cant').disabled = $('filled').disabled = !(s && s.called);
+  $('seen').textContent = s ? 'Updated ' + new Date(s.at * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+}
+
+function connect() {
+  if (source) source.close();
+  source = new EventSource(HOST + room + '-state/sse?since=12h');
+  source.onmessage = e => {
+    try {
+      const m = JSON.parse(e.data); if (m.event !== 'message') return;
+      const next = { ...JSON.parse(m.message), at: m.time };
+      if (state && next.at < state.at) return;
+      if (state && next.noteDay !== state.noteDay && $('noteInfo').dataset.sent) $('noteInfo').textContent = 'Bonda has your note.';
+      state = next; render();
+    } catch { /* not one of ours */ }
+  };
+}
+function show() {
+  const ready = room && role;
+  $('setup').hidden = !!ready; $('home').hidden = !ready;
+  if (!ready) return;
+  $('her').hidden = role !== 'her'; $('me').hidden = role !== 'me';
+  render(); connect(); post('-cmd', 'sync').catch(() => {});
+}
+
+document.querySelectorAll('[data-role]').forEach(b => b.onclick = () => {
+  const r = $('room').value.trim();
+  if (!/^pet-\w{8,}$/.test(r)) return toast('The room code looks like pet-xxxxxxxx. It is in config.h.');
+  room = localStorage.room = r; role = localStorage.role = b.dataset.role; state = null; show();
+});
+$('change').onclick = () => { $('room').value = room; localStorage.removeItem('role'); role = ''; if (source) source.close(); show(); };
+
+$('drank').onclick = e => act(e.target, '-cmd', 'drank', 'Gulp! Told Bonda.');
+$('empty').onclick = e => { if (confirm('Bottle empty? This calls for a refill.')) act(e.target, '-cmd', 'empty', 'Bonda is calling for a refill.'); };
+const POKES = ['Poke!', 'Bonda is bored. Entertain.', 'Poke poke poke', 'Golendera demands attention', 'Hello?? Refill guy??'];
+$('poke').onclick = e => act(e.target, '-alert', POKES[Math.random() * POKES.length | 0], 'Poked!', { Title: 'Poke', Tags: 'point_right' });
+$('omw').onclick = e => act(e.target, '-cmd', 'omw', 'Bonda is telling her.');
+$('cant').onclick = e => act(e.target, '-cmd', 'cant', 'Bonda will suggest a walk.');
+$('filled').onclick = e => act(e.target, '-cmd', 'filled', 'Refill done!');
+$('noteForm').onsubmit = async e => {
+  e.preventDefault(); const t = plain($('note').value); if (!t) return toast('Write a note first. Emoji cannot be shown.');
+  if (await act(e.submitter, '-cmd', 'note|' + t, 'Secret note sent.')) { $('note').value = ''; $('noteInfo').dataset.sent = 1; $('noteInfo').textContent = 'Sent: ' + t; }
+};
+$('sayForm').onsubmit = async e => {
+  e.preventDefault(); const t = plain($('say').value); if (!t) return toast('Write something first. Emoji cannot be shown.');
+  if (await act(e.submitter, '-cmd', 'say|' + t, 'Bonda will say it.')) $('say').value = '';
+};
+document.addEventListener('visibilitychange', () => { if (!document.hidden && room && role) connect(); });
+setInterval(() => { if (room && role) render(); }, 30000);
+show();
+</script>
+</body>
+</html>
