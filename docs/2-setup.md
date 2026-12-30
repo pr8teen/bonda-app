@@ -1,0 +1,121 @@
+# 2. Setup: hardware and software
+
+[← Story](1-story.md) · [Home](../README.md) · Next: [Admin guide →](3a-admin-guide.md)
+
+For the person building Bonda. There are three parts: **the pet**, **the app** and **notifications**.
+
+## Part A: the pet
+
+### You need
+- ESP32-C3 board and a USB cable that carries data
+- 1.3" 128×64 OLED with the **SH1106** driver, I²C
+- TTP223 touch sensor
+
+### Wiring
+
+| Part | Pin | ESP32-C3 |
+|---|---|---|
+| OLED | SDA | GPIO 8 |
+| OLED | SCL | GPIO 9 |
+| OLED | VCC / GND | 3.3V / GND |
+| Touch | SIG (or I/O) | GPIO 7 |
+| Touch | VCC / GND | 3.3V / GND |
+
+Unplug USB while you change wires.
+
+### Step 1: get the code
+Put everything in one folder named exactly **`bonda`**:
+
+`bonda.ino` · `config.h` · `face.h` · `gesture.h` · `lines.h` · `net.h`
+
+- **Have the private `bonda.zip`?** Unzip it. It already has your `config.h`.
+- **Starting from this repository?** Press **Code > Download ZIP**, open `firmware/bonda`, copy
+  `config.example.h`, name the copy `config.h`, and fill in your Wi-Fi and a room code.
+
+The ESP32-C3 only joins **2.4 GHz** Wi-Fi with a normal password. It can't use a login page.
+
+### Step 2: prepare Arduino IDE (once)
+1. **File > Preferences > Additional boards manager URLs**, add:
+   ```
+   https://espressif.github.io/arduino-esp32/package_esp32_index.json
+   ```
+2. **Tools > Board > Boards Manager**: search `esp32`, install **esp32 by Espressif Systems**, version **3.x**.
+   Version 2 won't work.
+3. **Tools > Manage Libraries**: install these three. If it offers to install dependencies, choose **Install all**.
+   - `Adafruit GFX Library`
+   - `Adafruit SH110X`
+   - `Arduino_JSON` by Arduino (with the underscore)
+
+### Step 3: choose the board
+Open `bonda.ino`, then in **Tools** set:
+
+| Setting | Value |
+|---|---|
+| Board | ESP32C3 Dev Module |
+| Port | The one that appears when you plug the board in |
+| USB CDC On Boot | **Enabled** (needed to see messages in Step 5) |
+| Partition Scheme | **Huge APP (3MB No OTA/1MB SPIFFS)** |
+
+### Step 4: upload
+Press **Upload** (→). The first build takes a few minutes. It's done when you see
+`Hard resetting`.
+
+Upload can't connect? Hold **BOOT**, tap **RESET**, let go of **BOOT**, and upload again.
+
+### Step 5: check that it's alive
+Open **Tools > Serial Monitor**, set **115200 baud**, and tap **RESET**. You want to see:
+
+```
+[bonda] awake
+[wifi] joining your-wifi-name
+[wifi] connected
+[net] state sent, result 200 (ok)
+```
+
+On the screen, the eyes fill with water. During work hours Bonda may then fall asleep. That's normal:
+each day starts with the first touch.
+
+### Step 6: test the pet
+
+| Do this | You should see |
+|---|---|
+| Tap once | It wakes up and greets you |
+| Tap a few times | Squish, hearts, happy eyes |
+| Hold 1.5 seconds, let go | Eyes fill, then "Gulp!" or similar. Again within 10 minutes: "Tummy full!" |
+| Tap 3 times, wait | "Bottle empty?" |
+| Do nothing | It goes away, and nothing is sent |
+| Tap 3 times, wait, then hold 1.5 seconds and let go | "Refill called!" |
+| Keep holding 5 seconds | A wink, then a note. Touch to hide it |
+
+**Don't want to wait 40 minutes to see it get thirsty?** In `config.h`, set `MIN_HINT 1`, `MIN_PUPPY 2`,
+`MIN_DRAMA 3`, `MIN_SULK 4`, then upload. Put back `40`, `60`, `90`, `120` when you're done.
+
+## Part B: the app
+
+One time only, in this repository on GitHub:
+
+1. Open **Settings > Pages**.
+2. Source: **Deploy from a branch**.
+3. Branch: **main**, folder: **/ (root)**, then **Save**.
+4. After a minute or two, open <https://pr8teen.github.io/bonda-app/>.
+
+It asks for the **room code**. That's the `ROOM` value in `config.h`, without the quotes. The pet and
+both phones must use the same one.
+
+## Part C: notifications (admin's phone)
+
+1. Install the free **ntfy** app (Android or iPhone).
+2. Allow notifications.
+3. Subscribe to your room code **plus `-alert`**, for example `pet-abc123-alert`.
+4. Do the 3 taps and hold on the pet. Your phone should buzz.
+
+## Change the Wi-Fi without a computer
+
+1. Unplug Bonda and plug it back in.
+2. **While its eyes are filling**, touch and hold for 2 seconds.
+3. On your phone, join **`Bonda-Setup`**, password `12345678`.
+4. Open `http://192.168.4.1`, enter the new Wi-Fi and save.
+
+Wi-Fi saved this way wins over `config.h` from then on.
+
+Stuck? See [Troubleshooting](5-troubleshooting.md).
