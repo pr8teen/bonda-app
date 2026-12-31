@@ -30,12 +30,13 @@ bottle is empty, Bonda calls a friend's phone for a refill.
 | Path | What it is |
 |---|---|
 | [`firmware/bonda/`](firmware/bonda) | The code that runs on the ESP32-C3 |
-| [`index.html`](index.html) | The phone app, one file |
+| `index.html`, `sw.js`, `manifest.webmanifest`, `icons/` | The phone app. Installs to the home screen |
+| `mqtt.min.js` | [MQTT.js](https://github.com/mqttjs/MQTT.js) (MIT), used by the app to send messages |
 | [`docs/`](docs) | All the guides |
 
 ## Keep it safe
 
-`config.h` holds the Wi-Fi password and room code. It stays on your computer, and `.gitignore` keeps
+`config.h` holds the Wi-Fi password, HiveMQ login and room code. It stays on your computer, and `.gitignore` keeps
 it out of git. This repository is public, so don't upload that file through the website either.
 
 ## Thanks

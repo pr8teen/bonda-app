@@ -6,11 +6,16 @@
 <meta name="theme-color" content="#f6c667">
 <meta name="referrer" content="no-referrer">
 <title>Bonda</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bonda">
 <style>
 :root{--bg:#f6c667;--ink:#3a2414;--card:#fff6e0;--water:#2f8fce;--soft:#e9b04a}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:17px/1.45 ui-rounded,"SF Pro Rounded",Nunito,system-ui,sans-serif}
-main{max-width:430px;margin:auto;padding:20px 16px 40px;display:grid;gap:14px}
+main{max-width:430px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom));display:grid;gap:14px}
 [hidden]{display:none!important}
 h1{font-size:26px;margin:0}h2{font-size:18px;margin:0 0 8px}p{margin:0}
 .top{display:flex;justify-content:space-between;align-items:center}
@@ -18,7 +23,6 @@ h1{font-size:26px;margin:0}h2{font-size:18px;margin:0 0 8px}p{margin:0}
 svg{width:100%;max-height:230px;display:block}
 #line{text-align:center;font-weight:700;font-size:19px;min-height:28px}
 button{font:inherit;font-weight:700;border:0;border-radius:14px;padding:14px;min-height:50px;background:var(--ink);color:#fff;width:100%;cursor:pointer}
-.btn{display:block;text-align:center;text-decoration:none;font-weight:700;border-radius:14px;padding:14px;background:var(--ink);color:#fff}
 button.alt{background:var(--soft);color:var(--ink)}
 button.link{background:none;color:var(--ink);text-decoration:underline;width:auto;padding:8px;min-height:44px}
 button:disabled{opacity:.45}
@@ -35,12 +39,23 @@ small{opacity:.8}
 </head>
 <body>
 <main>
-  <section id="setup" class="card stack" hidden>
+  <section id="install" class="card stack" hidden>
+    <h2>Put Bonda on your phone first</h2>
+    <button id="installBtn" hidden>Install Bonda</button>
+    <p id="iosTip" hidden>Tap <b>Share</b>, then <b>Add to Home Screen</b>. Open Bonda from its new icon and set it up there, because it does not share its settings with Safari.</p>
+    <p id="androidTip" hidden>Open the browser menu (three dots) and choose <b>Add to Home screen</b> or <b>Install app</b>.</p>
+  </section>
+
+  <form id="setup" class="card stack" hidden>
     <h1>Hello!</h1>
-    <label>Room code<br><input id="room" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="pet-..."></label>
+    <p>These four are in <b>config.h</b>. You only do this once.</p>
+    <label>Room code<input id="room" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="pet-..." required></label>
+    <label>HiveMQ host<input id="host" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="xxxx.s1.eu.hivemq.cloud" required></label>
+    <label>Username<input id="user" autocapitalize="none" autocomplete="off" spellcheck="false" required></label>
+    <label>Password<input id="pass" type="password" autocomplete="off" required></label>
     <p>This phone belongs to</p>
     <div class="row"><button data-role="her">Asmi</button><button data-role="me" class="alt">Refill guy</button></div>
-  </section>
+  </form>
 
   <section id="home" class="stack" hidden>
     <div class="top"><h1>Bonda</h1><small id="seen"></small></div>
@@ -66,79 +81,117 @@ small{opacity:.8}
     <p id="line" role="status"></p>
 
     <div id="her" class="stack">
-      <div class="card stack">
-        <p>Tell Bonda by touch: <b>hold</b> for "I drank", or <b>3 taps, then hold</b> for "bottle empty".</p>
-        <button id="poke" class="alt">Poke him</button>
-      </div>
+      <button id="drank">I drank</button>
+      <div class="row"><button id="empty" class="alt">Bottle empty</button><button id="poke" class="alt">Poke him</button></div>
       <div class="card row"><p><span class="num" id="drinks">–</span><br>drinks today</p><p><span class="num" id="total">–</span><br>bottles so far</p></div>
     </div>
 
     <div id="me" class="stack">
       <div class="card stack">
         <h2 id="bottle">Bottle</h2>
-        <p id="bottleInfo"></p>
+        <button id="filled">Filled</button>
+        <div class="row"><button id="omw" class="alt">On my way</button><button id="cant" class="alt">Not now</button></div>
       </div>
       <form class="card stack" id="noteForm">
         <label for="note"><h2>Secret note of the day</h2></label>
         <textarea id="note" maxlength="160" placeholder="You're the semicolon to my statement"></textarea>
         <small id="noteInfo">She holds the pet for 5 seconds to read it. Sent after 6 pm, it counts for tomorrow.</small>
-        <button>Copy note</button>
+        <button>Send note</button>
       </form>
       <form class="card stack" id="sayForm">
         <label for="say"><h2>Make Bonda say it now</h2></label>
         <input id="say" maxlength="80" placeholder="Oye Golendera, sip!">
         <small>This pops up on her desk right away, so anyone nearby can read it.</small>
-        <button class="alt">Copy message</button>
+        <button class="alt">Say it</button>
       </form>
     </div>
-    <div id="sendBox" class="card stack" hidden>
-      <h2>Copied. Now send it in ntfy</h2>
-      <input id="copied" readonly aria-label="Text to send">
-      <p>Open ntfy, paste this as the message and send it.</p>
-      <a class="btn" id="openNtfy" target="_blank" rel="noopener">Open ntfy</a>
-    </div>
+    <button class="link" id="share">Set up Asmi's phone</button>
     <button class="link" id="change">Change phone settings</button>
   </section>
 </main>
 <div id="toast" role="status" hidden></div>
 
+<script src="mqtt.min.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const HOST = 'https://ntfy.sh/', SULK_MIN = 120;
-let room = localStorage.room || '', role = localStorage.role || '', state = null, source;
+const SULK_MIN = 120, ACK_WAIT = 8000;
+let cfg = JSON.parse(localStorage.bonda || 'null');      // { room, host, user, pass, role }
+let state = null, online = null, client = null, linked = false;
+const waiting = {};                                       // command id -> resolve
 
-// A link such as index.html#pet-abc123 fills in the room code. It never leaves the phone.
-if (/^#pet-\w+$/.test(location.hash)) { $('room').value = location.hash.slice(1); history.replaceState(null, '', location.pathname); }
+const cleanHost = h => h.trim().replace(/^\w+:\/\//, '').replace(/[:/].*$/, '');
+
+// A setup link carries the settings after the #, which browsers never send to the web server.
+if (location.hash.startsWith('#s=')) {
+  try {
+    const c = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(3).replace(/-/g, '+').replace(/_/g, '/')))));
+    if (c.room && c.host && c.user && c.pass && (c.role === 'her' || c.role === 'me')) { cfg = c; localStorage.bonda = JSON.stringify(c); }
+  } catch { /* damaged link: show the normal setup */ }
+  history.replaceState(null, '', location.pathname);
+}
 
 let toastTimer;
-function toast(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 3000); }
-
-// ntfy refuses messages sent by other web pages, so the app prepares the text and ntfy sends it.
-async function handOver(topic, text) {
-  $('copied').value = text; $('openNtfy').href = HOST + room + topic;
-  $('sendBox').querySelector('h2').textContent = 'Copied. Now send it in ntfy';
-  $('sendBox').hidden = false; $('sendBox').scrollIntoView({ block: 'nearest' });
-  try { await navigator.clipboard.writeText(text); }
-  catch { $('sendBox').querySelector('h2').textContent = 'Copy this and send it in ntfy'; $('copied').select(); }
-}
+function toast(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 3500); }
 
 // The pet's screen only has plain letters.
 const plain = s => s.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014]/g, '-').replace(/\u2026/g, '...')
   .normalize('NFKD').replace(/[^\x20-\x7e]+/g, ' ').replace(/ +/g, ' ').trim();
 
+// ---------- messages ----------
+function connect() {
+  if (client) client.end(true);
+  linked = false; online = null; state = null;
+  const c = client = mqtt.connect(`wss://${cfg.host}:8884/mqtt`, { username: cfg.user, password: cfg.pass, reconnectPeriod: 3000, connectTimeout: 10000, keepalive: 30, queueQoSZero: false });
+  c.on('connect', () => { linked = true; c.subscribe(['state', 'online', 'ack'].map(t => `${cfg.room}/${t}`), { qos: 1 }); render(); });
+  c.on('close', () => { linked = false; render(); });
+  c.on('error', e => {
+    if (e.code === 4 || e.code === 5 || e.code === 134 || e.code === 135) { c.end(true); toast('HiveMQ refused the username or password. Check phone settings.'); }
+  });
+  c.on('message', (topic, data) => {
+    const t = topic.slice(cfg.room.length + 1), m = data.toString();
+    if (t === 'online') online = m === '1';
+    else if (t === 'ack') { if (waiting[m]) waiting[m](); }
+    else if (t === 'state') {
+      try { state = JSON.parse(m); } catch { return; }
+      if (state.noteAt && String(state.noteAt) === localStorage.noteAt) $('noteInfo').textContent = 'Bonda has your note.';
+    }
+    render();
+  });
+}
+
+// Sends a command and waits until the pet itself says it got it.
+async function act(btn, command, done) {
+  if (!linked) return toast('No connection. Not sent.'), false;
+  if (online === false) return toast('Bonda is off or offline. Not sent.'), false;
+  btn.disabled = true;
+  const id = Math.random().toString(36).slice(2, 9);
+  try {
+    await new Promise((ok, no) => {
+      waiting[id] = ok; setTimeout(no, ACK_WAIT);
+      client.publish(`${cfg.room}/cmd`, `${id}|${command}`, { qos: 1 }, e => e && no());
+    });
+    toast(done); return true;
+  } catch { toast('Bonda did not answer. Try again.'); return false; }
+  finally { delete waiting[id]; btn.disabled = false; render(); }
+}
+
+// ---------- screen ----------
 const MOUTH = { cat: 'M106 104q7 9 14 0 7 9 14 0', big: 'M104 102h32q-3 18-16 18t-16-18Z', sad: 'M108 114q12-14 24 0', flat: 'M112 108h16', o: 'M115 108a5 5 0 1 0 10 0 5 5 0 1 0-10 0' };
 function render() {
-  const s = state, min = s && s.last ? Math.max(0, (Date.now() / 1000 - s.last) / 60) : 0;
+  if (!cfg) return;
+  const s = state, her = cfg.role === 'her', min = s && s.last ? Math.max(0, (Date.now() / 1000 - s.last) / 60) : 0;
   // Her sips stay on her phone: his view only knows about the bottle.
-  const level = role === 'her' ? Math.max(0, 1 - min / SULK_MIN) : (s && s.called ? 0.12 : 1);
+  const level = her ? Math.max(0, 1 - min / SULK_MIN) : (s && s.called ? 0.12 : 1);
   document.querySelectorAll('.w').forEach(w => w.setAttribute('transform', `translate(0 ${54 * (1 - level)})`));
-  const sleep = !!(s && s.asleep);
+  const sleep = !!(s && s.asleep) || online === false;
   $('open').style.display = sleep ? 'none' : ''; $('shut').style.display = sleep ? '' : 'none';
   let m = 'cat', line = 'All good here';
-  if (!s) line = 'Waiting for Bonda...';
+  if (!linked) line = 'Connecting...';
+  else if (online === false) { m = 'flat'; line = 'Bonda is off or offline'; }
+  else if (!s) line = 'Waiting for Bonda...';
+  else if (s.called) { m = 'o'; line = her ? 'Refill called!' : 'Bottle is empty!'; }
   else if (sleep) { m = 'o'; line = 'Zzz...'; }
-  else if (s.called) { m = 'o'; line = role === 'her' ? 'Refill called!' : 'Bottle is empty!'; }
-  else if (role === 'her') {
+  else if (her) {
     if (min < 10) { m = 'big'; line = 'Hydrated & happy'; }
     else if (min < 40) line = 'Feeling good, golendera';
     else if (min < 60) { m = 'flat'; line = 'Psst... sip?'; }
@@ -149,51 +202,72 @@ function render() {
   $('line').textContent = line;
   $('drinks').textContent = s ? s.drinks : '–'; $('total').textContent = s ? s.total : '–';
   $('bottle').textContent = s && s.called ? 'Refill needed' : 'No refill needed';
-  $('bottleInfo').textContent = s && s.called ? 'Answer with the buttons on the ntfy notification: On my way, Filled or Not now.' : 'You will get an ntfy notification when it is empty.';
-  $('seen').textContent = s ? 'Updated ' + new Date(s.at * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+  $('omw').disabled = $('cant').disabled = $('filled').disabled = !(s && s.called);
+  $('seen').textContent = linked && online ? 'Bonda is online' : '';
 }
 
-function connect() {
-  if (source) source.close();
-  source = new EventSource(HOST + room + '-state/sse?since=12h');
-  source.onmessage = e => {
-    try {
-      const m = JSON.parse(e.data); if (m.event !== 'message') return;
-      const next = { ...JSON.parse(m.message), at: m.time };
-      if (state && next.at < state.at) return;
-      if (state && next.noteDay !== state.noteDay && $('noteInfo').dataset.sent) $('noteInfo').textContent = 'Bonda has your note.';
-      state = next; render();
-    } catch { /* not one of ours */ }
-  };
-}
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const ios = /iphone|ipad|ipod/i.test(navigator.userAgent), android = /android/i.test(navigator.userAgent);
+let installEvent;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; $('installBtn').hidden = false; $('androidTip').hidden = true; });
+addEventListener('appinstalled', () => { $('install').hidden = true; toast('Bonda is on your home screen.'); });
+$('installBtn').onclick = () => installEvent && installEvent.prompt();
+
 function show() {
-  const ready = room && role;
-  $('setup').hidden = !!ready; $('home').hidden = !ready;
-  if (!ready) return;
-  $('her').hidden = role !== 'her'; $('me').hidden = role !== 'me';
-  $('sendBox').hidden = true; render(); connect();
+  $('setup').hidden = !!cfg; $('home').hidden = !cfg;
+  $('install').hidden = standalone || !(ios || android);
+  $('iosTip').hidden = !ios; $('androidTip').hidden = !android || !!installEvent;
+  if (!cfg) return;
+  $('her').hidden = cfg.role !== 'her'; $('me').hidden = $('share').hidden = cfg.role !== 'me';
+  connect(); render();
 }
 
-document.querySelectorAll('[data-role]').forEach(b => b.onclick = () => {
-  const r = $('room').value.trim();
-  if (!/^pet-\w{8,}$/.test(r)) return toast('The room code looks like pet-xxxxxxxx. It is in config.h.');
-  room = localStorage.room = r; role = localStorage.role = b.dataset.role; state = null; show();
-});
-$('change').onclick = () => { $('room').value = room; localStorage.removeItem('role'); role = ''; if (source) source.close(); show(); };
+$('setup').onsubmit = e => {
+  e.preventDefault();
+  const c = { room: $('room').value.trim(), host: cleanHost($('host').value), user: $('user').value.trim(), pass: $('pass').value, role: e.submitter.dataset.role };
+  if (!/^pet-\w{8,}$/.test(c.room)) return toast('The room code looks like pet-xxxxxxxx.');
+  cfg = c; localStorage.bonda = JSON.stringify(c); show();
+};
+$('change').onclick = () => {
+  for (const k of ['room', 'host', 'user', 'pass']) $(k).value = cfg[k];
+  if (client) client.end(true); client = null; cfg = null; localStorage.removeItem('bonda'); show();
+};
+$('share').onclick = async () => {
+  const code = btoa(unescape(encodeURIComponent(JSON.stringify({ ...cfg, role: 'her' })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const url = location.origin + location.pathname + '#s=' + code;
+  if (!confirm('This link contains the Bonda login. Send it only to Asmi.')) return;
+  try {
+    if (navigator.share) await navigator.share({ title: 'Bonda', url });
+    else { await navigator.clipboard.writeText(url); toast('Setup link copied.'); }
+  } catch (e) { if (e.name !== 'AbortError') toast('Could not share the link.'); }
+};
 
-const POKES = ['Poke!', 'Bonda is bored. Entertain.', 'Poke poke poke', 'Golendera demands attention', 'Hello?? Refill guy??'];
-$('poke').onclick = () => handOver('-alert', POKES[Math.random() * POKES.length | 0]);
+$('drank').onclick = e => act(e.target, 'drank', 'Gulp! Bonda knows.');
+$('empty').onclick = e => { if (confirm('Bottle empty? This calls for a refill.')) act(e.target, 'empty', 'Bonda is calling for a refill.'); };
+$('poke').onclick = e => act(e.target, 'poke', 'Poked!');
+$('omw').onclick = e => act(e.target, 'omw', 'Bonda is telling her.');
+$('cant').onclick = e => act(e.target, 'cant', 'Bonda will suggest a walk.');
+$('filled').onclick = e => act(e.target, 'filled', 'Refill done!');
 $('noteForm').onsubmit = e => {
   e.preventDefault(); const t = plain($('note').value); if (!t) return toast('Write a note first. Emoji cannot be shown.');
-  $('noteInfo').dataset.sent = 1; handOver('-cmd', 'note|' + t);
+  if (!linked) return toast('No connection. Not sent.');
+  const at = Math.floor(Date.now() / 1000), btn = e.submitter; btn.disabled = true;
+  localStorage.noteAt = at;
+  client.publish(`${cfg.room}/note`, `${at}|${t}`, { qos: 1, retain: true }, err => {
+    btn.disabled = false;
+    if (err) return toast('Could not send. Try again.');
+    $('note').value = ''; toast('Secret note sent.');
+    if (!state || state.noteAt !== at) $('noteInfo').textContent = 'Sent. Bonda gets it as soon as it is online.';
+  });
 };
-$('sayForm').onsubmit = e => {
+$('sayForm').onsubmit = async e => {
   e.preventDefault(); const t = plain($('say').value); if (!t) return toast('Write something first. Emoji cannot be shown.');
-  handOver('-cmd', 'say|' + t);
+  if (await act(e.submitter, 'say|' + t, 'Bonda is saying it.')) $('say').value = '';
 };
-document.addEventListener('visibilitychange', () => { if (!document.hidden && room && role) connect(); });
-setInterval(() => { if (room && role) render(); }, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && cfg && client && !client.connected) client.reconnect(); });
+setInterval(render, 30000);
 show();
+if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker.register('sw.js');
 </script>
 </body>
 </html>

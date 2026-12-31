@@ -4,7 +4,12 @@
 #define WIFI_SSID   "your-wifi-name"
 #define WIFI_PASS   "your-wifi-password"
 
-// Secret room code shared by the pet and both phones. Anyone who has it can read the messages.
+// HiveMQ Cloud login (see docs, Setup Part B). The host has no https:// and no port.
+#define MQTT_HOST   "xxxxxxxx.s1.eu.hivemq.cloud"
+#define MQTT_USER   "your-hivemq-username"
+#define MQTT_PASS   "your-hivemq-password"
+
+// Secret room code shared by the pet and both phones.
 // Make your own: pet- followed by 20 or so random letters and numbers.
 #define ROOM        "pet-change-me"
 
@@ -24,6 +29,7 @@
 #define MIN_TUMMY_FULL    10   // another drink sooner than this is "Tummy full!"
 #define MIN_NUDGE_EVERY   10   // how often a thirsty pet wiggles for attention
 #define MIN_REFILL_LOCK   45   // bottle alert unlocks by itself after this
+#define MAX_POKES_A_DAY   100  // keeps room in ntfy's daily limit for bottle alerts
 #define MIN_NO_REPLY      10   // no reply to a bottle alert: suggests a walk
 
 // Hold the pad during the start-up animation to open this Wi-Fi setup hotspot (192.168.4.1).

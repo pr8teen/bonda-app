@@ -34,14 +34,16 @@ Good morning tip: Bonda sleeps until your first touch of the day.
 
 <img src="img/app-user.png" width="240" align="right" alt="Bonda's human view of the app">
 
-1. Open the [app](https://pr8teen.github.io/bonda-app/) and enter the room code you were given.
-2. Tap the button with your name.
-3. Browser menu > **Add to Home Screen**.
+1. Open the setup link you were sent, in Chrome.
+2. Tap **Install Bonda**. If you don't see it: three dots > **Add to Home screen**.
 
-The app shows how thirsty Bonda is, your drinks today and your bottles so far. Drinks and empty bottles
-are logged by touching Bonda.
+| Button | What it does |
+|---|---|
+| **I drank** | Same as the hold. Handy in meetings. |
+| **Bottle empty** | Calls for a refill |
+| **Poke him** | Makes his phone buzz. No reason needed. |
 
-**Poke him** copies a poke. Tap **Open ntfy**, paste and send. No reason needed.
+The buttons work while Bonda is plugged in and online.
 
 Your sips show only on your phone. The refill person's app shows just the bottle.
 

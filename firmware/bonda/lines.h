@@ -14,6 +14,9 @@ LINES(PETTED)  = { "Hehe", "Squish!", "My cheeks!!", "Ok 1 more" };
 LINES(RARE)    = { "Achievement: water legend", "10/10 cheeks, would squish" };
 LINES(FULL)    = { "Tummy full!", "Easy, tiger. Later!" };
 
+// Sent to the admin phone when she taps Poke.
+LINES(POKES)   = { "Poke!", "Bonda is bored. Entertain.", "Poke poke poke", "Hello?? Refill guy??" };
+
 // Shown by the long hold on days without a note from the admin phone.
 LINES(NERDY) = {
   "My day compiles only after coffee and you",

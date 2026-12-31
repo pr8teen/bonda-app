@@ -25,6 +25,8 @@ const uint32_t MINUTE = 60000;
 
 float dryMin = 0;                 // minutes since the last drink (paused while asleep)
 uint32_t lastDrinkEpoch = 0;
+uint32_t noteAt = 0;               // when the current note was written
+int pokes = 0;
 int drinks = 0, bottles = 0, totalBottles = 0, today = -1;
 bool restored = false;            // thirst was restored after a restart
 
@@ -66,9 +68,9 @@ int stage() {
 
 void sendState() {
   char b[200];
-  snprintf(b, sizeof b, "{\"last\":%lu,\"drinks\":%d,\"bottles\":%d,\"total\":%d,\"called\":%d,\"asleep\":%d,\"noteDay\":%d}",
-           (unsigned long)lastDrinkEpoch, drinks, bottles, totalBottles, called, asleep, noteDay);
-  netSend(false, b);
+  snprintf(b, sizeof b, "{\"last\":%lu,\"drinks\":%d,\"bottles\":%d,\"total\":%d,\"called\":%d,\"asleep\":%d,\"noteAt\":%lu}",
+           (unsigned long)lastDrinkEpoch, drinks, bottles, totalBottles, called, asleep, (unsigned long)noteAt);
+  tellApp(ROOM "/state", b, true);
 }
 void save() {
   store.putUInt("last", lastDrinkEpoch); store.putInt("drinks", drinks); store.putInt("bottles", bottles);
@@ -90,7 +92,7 @@ void drank() {
 void bottleEmpty() {
   if (called) { say("Already called!"); return; }
   called = true; replied = false; calledAt = millis();
-  netSend(true, "Bottle empty! Refill mission for you \xF0\x9F\x92\xA7");
+  notify(false, "Bottle empty! Refill mission for you \xF0\x9F\x92\xA7");
   react(M_EXCITED, 4000);
   say("Refill called!", 800);
   sendState();
@@ -123,7 +125,7 @@ void wake() {
   bool newDay = clockSet() && today != dayOf(time(nullptr));
   asleep = false; stageBefore = stage(); lastNudge = millis();
   if (newDay) {
-    today = dayOf(time(nullptr)); drinks = bottles = 0;
+    today = dayOf(time(nullptr)); drinks = bottles = pokes = 0;
     dryMin = 0; stageBefore = 0; lastDrinkEpoch = time(nullptr);
     called = false;
     save();
@@ -133,19 +135,36 @@ void wake() {
   sendState();
 }
 
+void onNote(const NetIn &m) {
+  if (m.time == noteAt) return;                // the server repeats the note at every reconnect
+  note = m.text; noteAt = m.time;
+  noteDay = dayOf(m.time + 6 * 3600);          // written after 6 pm counts for tomorrow
+  noteNew = true;
+  store.putString("note", note); store.putInt("noteDay", noteDay); store.putUInt("noteAt", noteAt);
+  sendState();
+}
+
 void onMessage(const NetIn &m) {
+  if (m.from == FROM_CONNECTED) { sendState(); return; }
+  Serial.printf("[net] received %s\n", m.from == FROM_NOTE ? "a note" : m.text);
+  if (m.from == FROM_NOTE) { onNote(m); return; }
+
   String s = m.text;
-  Serial.printf("[net] received %s\n", s.startsWith("note|") ? "a secret note" : m.text);
-  if (s.startsWith("note|")) {
-    note = s.substring(5);
-    noteDay = dayOf(m.time + 6 * 3600);          // sent after 6 pm counts for tomorrow
-    noteNew = true;
-    store.putString("note", note); store.putInt("noteDay", noteDay);
-    sendState();
+  if (m.from == FROM_NTFY) {                   // only the notification's three buttons
+    if (clockSet() && time(nullptr) - (time_t)m.time > 600) return;
+    if (s != "omw" && s != "filled" && s != "cant") return;
+  } else {
+    static String lastId;
+    tellApp(ROOM "/ack", m.id, false);
+    if (lastId == m.id) return;                // a repeat of one we already handled
+    lastId = m.id;
+  }
+
+  if (s == "poke") {                           // works while asleep too
+    if (++pokes <= MAX_POKES_A_DAY) notify(true, PICK(POKES));
+    if (!asleep) { react(M_EXCITED, 1500); say("Poked him!", 300); }
     return;
   }
-  if (clockSet() && time(nullptr) - (time_t)m.time > 600) return;   // too old to act on
-  if (s == "sync") { sendState(); return; }
   if (asleep) wake();
   if (s == "drank") drank();
   else if (s == "empty") bottleEmpty();
@@ -313,7 +332,7 @@ void setup() {
   store.begin("bonda", false);
   lastDrinkEpoch = store.getUInt("last", 0); drinks = store.getInt("drinks", 0); bottles = store.getInt("bottles", 0);
   totalBottles = store.getInt("total", 0); today = store.getInt("day", -1);
-  note = store.getString("note", ""); noteDay = store.getInt("noteDay", -1);
+  note = store.getString("note", ""); noteDay = store.getInt("noteDay", -1); noteAt = store.getUInt("noteAt", 0);
   Serial.println("[bonda] awake");
   randomSeed(esp_random());
   lastTouch = lastNudge = millis();
@@ -326,6 +345,7 @@ void loop() {
   last = now;
   onTouch(now);
   if (askUntil && now >= askUntil) askUntil = 0;
+  wantReplies = called;
   NetIn in;
   if (xQueueReceive(inbox, &in, 0) == pdTRUE) onMessage(in);
   live(now, dt);

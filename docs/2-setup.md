@@ -2,7 +2,8 @@
 
 [← Story](1-story.md) · [Home](../README.md) · Next: [Admin guide →](3a-admin-guide.md)
 
-For the person building Bonda. There are three parts: **the pet**, **the app** and **notifications**.
+For the person building Bonda. There are four parts: **the pet**, **messages**, **the app** and **notifications**.
+Do Part B before you upload, so you only upload once.
 
 ## Part A: the pet
 
@@ -28,9 +29,9 @@ Put everything in one folder named exactly **`bonda`**:
 
 `bonda.ino` · `config.h` · `face.h` · `gesture.h` · `lines.h` · `net.h`
 
-- **Have the private `bonda.zip`?** Unzip it. It already has your `config.h`.
+- **Have the private `bonda.zip`?** Unzip it. Its `config.h` has your Wi-Fi and room code. Add your HiveMQ login (Part B).
 - **Starting from this repository?** Press **Code > Download ZIP**, open `firmware/bonda`, copy
-  `config.example.h`, name the copy `config.h`, and fill in your Wi-Fi and a room code.
+  `config.example.h`, name the copy `config.h`, and fill in your Wi-Fi, HiveMQ login and a room code.
 
 The ESP32-C3 only joins **2.4 GHz** Wi-Fi with a normal password. It can't use a login page.
 
@@ -69,7 +70,7 @@ Open **Tools > Serial Monitor**, set **115200 baud**, and tap **RESET**. You wan
 [bonda] awake
 [wifi] joining your-wifi-name
 [wifi] connected
-[net] state sent, result 200 (ok)
+[mqtt] connected
 ```
 
 On the screen, the eyes fill with water. During work hours Bonda may then fall asleep. That's normal:
@@ -90,24 +91,49 @@ each day starts with the first touch.
 **Don't want to wait 40 minutes to see it get thirsty?** In `config.h`, set `MIN_HINT 1`, `MIN_PUPPY 2`,
 `MIN_DRAMA 3`, `MIN_SULK 4`, then upload. Put back `40`, `60`, `90`, `120` when you're done.
 
-## Part B: the app
+## Part B: messages (HiveMQ, free)
 
-One time only, in this repository on GitHub:
+HiveMQ passes messages between the pet and the phones.
 
-1. Open **Settings > Pages**.
-2. Source: **Deploy from a branch**.
-3. Branch: **main**, folder: **/ (root)**, then **Save**.
-4. After a minute or two, open <https://pr8teen.github.io/bonda-app/>.
+1. Sign up at [console.hivemq.cloud](https://console.hivemq.cloud) and create a free **Serverless** cluster.
+2. Open the cluster and copy its **URL**. It looks like `xxxx.s1.eu.hivemq.cloud`.
+3. In **Access Management**, add credentials: choose a username and password, with permission to
+   **publish and subscribe**.
+4. Put all three in `config.h`, without `https://` or a port:
+   ```cpp
+   #define MQTT_HOST   "xxxx.s1.eu.hivemq.cloud"
+   #define MQTT_USER   "your-username"
+   #define MQTT_PASS   "your-password"
+   ```
+5. Upload. Serial Monitor should say `[mqtt] connected`.
 
-It asks for the **room code**. That's the `ROOM` value in `config.h`, without the quotes. The pet and
-both phones must use the same one.
+Button names on their site may change a little. You need three things: the host, a username and a password.
 
-## Part C: notifications (admin's phone)
+## Part C: the app
 
-1. Install the free **ntfy** app (Android or iPhone).
-2. Allow notifications.
-3. Subscribe to your room code **plus `-alert`**, for example `pet-abc123-alert`.
-4. Do the 3 taps and hold on the pet. Your phone should buzz.
+The page is hosted from this repository with **Settings > Pages** (branch `main`, folder `/ (root)`).
+
+**Your phone first:**
+
+| iPhone | Android |
+|---|---|
+| Open <https://pr8teen.github.io/bonda-app/> in **Safari** | Open it in **Chrome** |
+| **Share > Add to Home Screen** | Tap **Install Bonda** |
+| Open Bonda **from its new icon** | Open Bonda from its icon |
+
+Then enter the room code, HiveMQ host, username and password from `config.h`, and tap **Refill guy**.
+On iPhone, install before you enter them: the installed app doesn't share settings with Safari.
+
+**Her phone:** in your app, tap **Set up Asmi's phone** and send her the link privately. She opens it in
+Chrome, everything is already filled in, and she taps **Install Bonda**.
+
+That link contains the login. Delete the message once her phone is set up.
+
+## Part D: notifications (admin's phone)
+
+1. Install the free **ntfy** app from the App Store or Play Store and allow notifications.
+2. Subscribe to your room code **plus `-alert`**, for example `pet-abc123-alert`.
+3. Do the 3 taps and hold on the pet. Your phone should buzz.
 
 ## Change the Wi-Fi without a computer
 

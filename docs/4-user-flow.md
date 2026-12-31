@@ -7,14 +7,15 @@
 ```mermaid
 flowchart LR
   H["Bonda's human"] -- touch --> P["Bonda<br>ESP32-C3"]
-  H -- pokes --> N(("ntfy.sh<br>messages"))
-  P <-- Wi-Fi --> N
-  N -- notification --> A["Refill person"]
-  A -- "notification buttons, notes" --> N
-  N -- "status" --> W["App on both phones"]
+  H -- app buttons --> M(("HiveMQ<br>messages"))
+  A["Refill person"] -- app buttons, notes --> M
+  M <--> P
+  P -- bottle empty, pokes --> N(("ntfy"))
+  N -- phone buzzes --> A
 ```
 
-The pet and phones never talk directly. They leave messages for each other under the shared room code.
+HiveMQ carries messages between the app and the pet. ntfy only makes the phone buzz, and carries the three
+reply buttons on the notification.
 
 ## A day with Bonda
 
