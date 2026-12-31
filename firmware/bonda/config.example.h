@@ -4,10 +4,13 @@
 #define WIFI_SSID   "your-wifi-name"
 #define WIFI_PASS   "your-wifi-password"
 
-// HiveMQ Cloud login (see docs, Setup Part B). The host has no https:// and no port.
-#define MQTT_HOST   "xxxxxxxx.s1.eu.hivemq.cloud"
-#define MQTT_USER   "your-hivemq-username"
-#define MQTT_PASS   "your-hivemq-password"
+// Message server login (see docs, Setup Part B). Works with any MQTT server that uses TLS.
+// The host has no https:// in front. The username and password are the ones you add for devices,
+// not the login for the website.
+#define MQTT_HOST   "xxxxxxxx.emqxsl.com"
+#define MQTT_PORT   8883
+#define MQTT_USER   "your-mqtt-username"
+#define MQTT_PASS   "your-mqtt-password"
 
 // Secret room code shared by the pet and both phones.
 // Make your own: pet- followed by 20 or so random letters and numbers.

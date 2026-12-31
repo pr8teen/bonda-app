@@ -34,11 +34,12 @@ First, open **Tools > Serial Monitor** at **115200 baud**. Bonda says what it's 
 |---|---|
 | `[wifi] not connected yet` keeps repeating | Check the name and password. It must be 2.4 GHz with no login page. A phone hotspot is a good test. |
 | Changing Wi-Fi in `config.h` has no effect | Wi-Fi saved from the setup page wins. Use the setup page again. |
-| `[mqtt] refused` | Wrong `MQTT_USER` or `MQTT_PASS`. |
-| `[mqtt] cannot reach the server` | Check `MQTT_HOST` (no `https://`, no port). The office network may block port 8883. Try a hotspot. |
+| `[mqtt] refused` | Wrong `MQTT_USER` or `MQTT_PASS`. Use the ones you added under **Authentication**, not your website login. |
+| `[mqtt] cannot reach the server` | Check `MQTT_HOST` (no `https://`). The office network may block port 8883. Try a hotspot. |
 | `[net] alert sent, result 429` | ntfy's free daily limit is used up. Everyone on the same internet connection shares it. Alerts retry; pokes don't. |
 | `[net] alert sent, result -1` or another negative number | No connection to ntfy.sh. Try a hotspot. |
-| App stays on "Connecting..." | Wrong host in **Change phone settings**, or the network blocks port 8884. Try mobile data. |
+| App stays on "Connecting..." | Wrong server address in **Change phone settings**, or the network blocks port 8084. Try mobile data. |
+| It all worked, then stopped after a long holiday | EMQX may pause a deployment after about 30 days with nothing connected. Start it again in the EMQX console. |
 | App says the username or password was refused | Fix it in **Change phone settings**. |
 | App says "Bonda is off or offline" | The pet is unplugged or has no `[mqtt] connected`. |
 | iPhone app asks for setup again | Set it up from the home screen icon, not in Safari. |
@@ -47,5 +48,5 @@ First, open **Tools > Serial Monitor** at **115200 baud**. Bonda says what it's 
 | App page says 404 | Turn on GitHub Pages ([Setup, Part B](2-setup.md)) and wait a couple of minutes. |
 
 ## Someone else has the login
-In HiveMQ, delete the old credentials and add new ones. Make a new room code too. Update `config.h`, upload,
+In EMQX, under **Access Control > Authentication**, delete the old login and add a new one. Make a new room code too. Update `config.h`, upload,
 then change the settings on both phones and the topic in ntfy.

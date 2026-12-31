@@ -29,9 +29,9 @@ Put everything in one folder named exactly **`bonda`**:
 
 `bonda.ino` · `config.h` · `face.h` · `gesture.h` · `lines.h` · `net.h`
 
-- **Have the private `bonda.zip`?** Unzip it. Its `config.h` has your Wi-Fi and room code. Add your HiveMQ login (Part B).
+- **Have the private `bonda.zip`?** Unzip it. Its `config.h` has your Wi-Fi and room code. Add your message server login (Part B).
 - **Starting from this repository?** Press **Code > Download ZIP**, open `firmware/bonda`, copy
-  `config.example.h`, name the copy `config.h`, and fill in your Wi-Fi, HiveMQ login and a room code.
+  `config.example.h`, name the copy `config.h`, and fill in your Wi-Fi, message server login and a room code.
 
 The ESP32-C3 only joins **2.4 GHz** Wi-Fi with a normal password. It can't use a login page.
 
@@ -91,23 +91,29 @@ each day starts with the first touch.
 **Don't want to wait 40 minutes to see it get thirsty?** In `config.h`, set `MIN_HINT 1`, `MIN_PUPPY 2`,
 `MIN_DRAMA 3`, `MIN_SULK 4`, then upload. Put back `40`, `60`, `90`, `120` when you're done.
 
-## Part B: messages (HiveMQ, free)
+## Part B: messages (EMQX Cloud, free)
 
-HiveMQ passes messages between the pet and the phones.
+A message server passes messages between the pet and the phones. We use **EMQX Cloud Serverless**.
 
-1. Sign up at [console.hivemq.cloud](https://console.hivemq.cloud) and create a free **Serverless** cluster.
-2. Open the cluster and copy its **URL**. It looks like `xxxx.s1.eu.hivemq.cloud`.
-3. In **Access Management**, add credentials: choose a username and password, with permission to
-   **publish and subscribe**.
-4. Put all three in `config.h`, without `https://` or a port:
+1. Sign up at [emqx.com](https://www.emqx.com/en/pricing) and create a **Serverless** deployment. Set the
+   **spend limit to $0**, so it stops instead of charging you.
+2. On its overview page, copy the **Address**. It ends in `.emqxsl.com`.
+3. Open **Access Control > Authentication** and **add** a username and password. This is a new login for the
+   pet and phones, not your website login.
+4. Put them in `config.h`:
    ```cpp
-   #define MQTT_HOST   "xxxx.s1.eu.hivemq.cloud"
-   #define MQTT_USER   "your-username"
-   #define MQTT_PASS   "your-password"
+   #define MQTT_HOST   "xxxx.emqxsl.com"
+   #define MQTT_PORT   8883
+   #define MQTT_USER   "the-username-you-added"
+   #define MQTT_PASS   "the-password-you-added"
    ```
 5. Upload. Serial Monitor should say `[mqtt] connected`.
 
-Button names on their site may change a little. You need three things: the host, a username and a password.
+You don't need to download the CA certificate. It's built in.
+
+**Moving to another server later?** Any MQTT server with TLS and secure WebSockets (path `/mqtt`) works. Change
+`MQTT_HOST` and `MQTT_PORT` here, and the server address in the app. If its WebSocket port isn't 8084, type it
+after the address, like `server.com:8884`.
 
 ## Part C: the app
 
@@ -121,7 +127,7 @@ The page is hosted from this repository with **Settings > Pages** (branch `main`
 | **Share > Add to Home Screen** | Tap **Install Bonda** |
 | Open Bonda **from its new icon** | Open Bonda from its icon |
 
-Then enter the room code, HiveMQ host, username and password from `config.h`, and tap **Refill guy**.
+Then enter the room code, server address, username and password from `config.h`, and tap **Refill guy**.
 On iPhone, install before you enter them: the installed app doesn't share settings with Safari.
 
 **Her phone:** in your app, tap **Set up Asmi's phone** and send her the link privately. She opens it in

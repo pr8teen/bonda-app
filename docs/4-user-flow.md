@@ -7,14 +7,14 @@
 ```mermaid
 flowchart LR
   H["Bonda's human"] -- touch --> P["Bonda<br>ESP32-C3"]
-  H -- app buttons --> M(("HiveMQ<br>messages"))
+  H -- app buttons --> M(("Message server"))
   A["Refill person"] -- app buttons, notes --> M
   M <--> P
   P -- bottle empty, pokes --> N(("ntfy"))
   N -- phone buzzes --> A
 ```
 
-HiveMQ carries messages between the app and the pet. ntfy only makes the phone buzz, and carries the three
+The message server (EMQX) carries messages between the app and the pet. ntfy only makes the phone buzz, and carries the three
 reply buttons on the notification.
 
 ## A day with Bonda

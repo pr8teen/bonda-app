@@ -1,5 +1,5 @@
 // Wi-Fi and messages. Runs in its own task so the face never freezes.
-// HiveMQ (MQTT) carries everything between the pet and the app:
+// The message server (MQTT) carries everything between the pet and the app:
 //   ROOM/cmd     app -> pet   "id|command" or "id|command|text"
 //   ROOM/ack     pet -> app   "id", so the app knows the pet really got it
 //   ROOM/note    app -> pet   "time|text", kept by the server until replaced
@@ -95,7 +95,7 @@ static void onMqtt(void *, esp_event_base_t, int32_t id, void *data) {
     mqttUp = false;
   } else if (id == MQTT_EVENT_ERROR) {
     if (e->error_handle->error_type == MQTT_ERROR_TYPE_CONNECTION_REFUSED) Serial.println("[mqtt] refused, check MQTT_USER and MQTT_PASS");
-    else Serial.println("[mqtt] cannot reach the server, check MQTT_HOST and the internet");
+    else Serial.println("[mqtt] cannot reach the server, check MQTT_HOST, MQTT_PORT and the internet");
   } else if (id == MQTT_EVENT_DATA) {
     if (e->data_len != e->total_data_len || e->data_len <= 0) return;   // too long, or an emptied note
     NetIn in = {};
@@ -113,8 +113,9 @@ static void onMqtt(void *, esp_event_base_t, int32_t id, void *data) {
 
 static void mqttStart() {
   esp_mqtt_client_config_t c = {};
-  c.broker.address.uri = "mqtts://" MQTT_HOST ":8883";
+  c.broker.address.uri = "mqtts://" MQTT_HOST;
   c.broker.verification.crt_bundle_attach = esp_crt_bundle_attach;
+  c.broker.address.port = MQTT_PORT;
   c.credentials.username = MQTT_USER;
   c.credentials.authentication.password = MQTT_PASS;
   c.session.keepalive = 20;

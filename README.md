@@ -36,7 +36,7 @@ bottle is empty, Bonda calls a friend's phone for a refill.
 
 ## Keep it safe
 
-`config.h` holds the Wi-Fi password, HiveMQ login and room code. It stays on your computer, and `.gitignore` keeps
+`config.h` holds the Wi-Fi password, message server login and room code. It stays on your computer, and `.gitignore` keeps
 it out of git. This repository is public, so don't upload that file through the website either.
 
 ## Thanks

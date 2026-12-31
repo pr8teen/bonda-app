@@ -40,6 +40,6 @@ When it's ready, the coaster code only needs to call two functions in `bonda.ino
 GPIO 8, 9 and 7 are taken by the screen and touch sensor.
 
 ## How privacy works
-- Messages between the app and pet go through your own HiveMQ account, encrypted and behind a password.
+- Messages between the app and pet go through your own message server account, encrypted and behind a password.
 - ntfy is a public service. It only sees "bottle empty", pokes and the three replies. Your notes never go there.
 - The setup link holds the login, so send it privately and delete it afterwards.
