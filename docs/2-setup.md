@@ -27,7 +27,7 @@ Unplug USB while you change wires.
 ### Step 1: get the code
 Put everything in one folder named exactly **`bonda`**:
 
-`bonda.ino` · `config.h` · `face.h` · `gesture.h` · `lines.h` · `net.h`
+`bonda.ino` · `config.h` · `face.h` · `gesture.h` · `lines.h` · `net.h` · `screen.h`
 
 - **Have the private `bonda.zip`?** Unzip it. Its `config.h` has your Wi-Fi and room code. Add your message server login (Part B).
 - **Starting from this repository?** Press **Code > Download ZIP**, open `firmware/bonda`, copy
