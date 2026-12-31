@@ -87,7 +87,7 @@ each day starts with the first touch.
 | Tap 3 times, wait | "Empty? Hold" |
 | Do nothing | It goes away, and nothing is sent |
 | Tap 3 times, wait, then hold until "Let go!" | "Refill called!" |
-| Keep holding 5 seconds | A wink, then a note. Touch to hide it |
+| Keep holding 8 seconds, past "Let go!" | A wink, then a note. Touch to hide it |
 
 Once a minute, Serial Monitor also shows how smooth it is: `[screen] 62 pictures a second` is full speed.
 

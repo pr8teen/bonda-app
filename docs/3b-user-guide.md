@@ -11,7 +11,7 @@ Congratulations, you have a pet. It's small, round and a little dramatic.
 | **Tap, as much as you like** | Petting. The more you tap, the happier it gets. |
 | **Hold until it says "Let go!"** | "I drank" |
 | **Tap exactly 3 times, then hold when it asks** | "My bottle is empty" |
-| **Keep holding for 5 seconds** | A little surprise. Touch again to hide it. |
+| **Keep holding for 8 seconds**, even when it says "Let go!" | A little surprise, different each time. Touch again to hide it. |
 
 A tiny square in the corner means the surprise is a new one.
 

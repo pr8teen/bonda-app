@@ -26,7 +26,8 @@ but that bottle isn't counted. If you don't reply within 10 minutes, Bonda sugge
 1. Type it in **Secret note of the day** and tap **Send note**. Up to 160 characters, no emoji.
 2. The app says **"Bonda has your note"** when it arrives. If Bonda is off, it gets the note when it's back.
 3. A tiny square appears in the corner of the pet's screen.
-4. She keeps holding for 5 seconds to read it. Any touch hides it at once.
+4. She keeps holding for 8 seconds, past "Let go!", to read it. Any touch hides it at once. If she does it again,
+   she gets two of the built-in notes, then yours again.
 
 - Sent after 6 pm, it counts for tomorrow.
 - A new note replaces the old one.

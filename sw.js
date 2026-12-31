@@ -1,5 +1,5 @@
 // Lets the app open without internet. Always prefers the newest version when online.
-const CACHE = 'bonda-v2';
+const CACHE = 'bonda-v3';
 const FILES = ['./', 'mqtt.min.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/face-0.png', 'icons/face-1.png', 'icons/face-2.png', 'icons/face-3.png'];
 
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });

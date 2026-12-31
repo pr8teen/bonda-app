@@ -71,8 +71,8 @@ flowchart TD
   Q -- quick tap --> C{How many in a row?}
   C -- exactly 3 --> E["Empty? Hold"]
   C -- any other number --> L[Petting]
-  Q -- 1.5 to 5 seconds --> W[I drank]
-  Q -- 5 seconds or more --> O[Note of the day]
+  Q -- 1.5 to 8 seconds --> W[I drank]
+  Q -- 8 seconds or more --> O[Note of the day]
 ```
 
 If Bonda is asleep, the first touch only wakes it. If the note of the day is showing, a touch hides it.

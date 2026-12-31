@@ -14,7 +14,7 @@ letters only, no emoji.
 | `FAN` | By itself, about 1 line in 12 |
 | `MONTH_END` | Sometimes, in the last 7 days of the month |
 | `HINT`, `ROAST`, `SULK` | Getting thirsty |
-| `NOTES` | The 5 second hold, on days without a note from you |
+| `NOTES` | The 8 second hold: between your own note, and on days without one |
 | `JK_DAY`, `HER_DAY` | 1 September, and the birthday in `config.h` |
 
 Names or jokes you don't want public belong only in your own copy, not in this repository.

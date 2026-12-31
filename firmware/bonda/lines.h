@@ -33,7 +33,7 @@ LINES(PETTED)    = { "Hehe", "Squish!", "My cheeks!!", "Again again", "That tick
 // --- sent to the admin phone when she taps Poke ---
 LINES(POKES)     = { "Poke!", "Bonda is bored. Entertain.", "Poke poke poke", "Hello?? Refill guy??" };
 
-// --- the 5 second secret, on days without a note from the app ---
+// --- the 8 second secret: in between, and on days without a note from the app ---
 LINES(NOTES)     = { "You're my favourite notification", "Your laugh is my best sound", "My day starts when you walk in" };
 
 // --- special days ---

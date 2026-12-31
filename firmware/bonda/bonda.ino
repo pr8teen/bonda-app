@@ -5,7 +5,7 @@
 //   7 taps              a surprise
 //   hold 1.5 s, let go  "I drank"
 //   exactly 3 taps      "Empty? Hold"  -> hold to confirm, tap to cancel
-//   hold 5 s            secret note (any tap hides it at once)
+//   hold 8 s            secret note (any tap hides it at once)
 //
 // Settings: config.h   What it says: lines.h
 
@@ -48,6 +48,7 @@ bool called = false, replied = false;   // a bottle alert is open
 uint32_t calledAt = 0, askUntil = 0;
 
 String note; int noteDay = -1; bool noteNew = false;
+int noteReads = 0;                // how often the secret was opened since the note came
 
 Mood flash = M_HAPPY; uint32_t flashUntil = 0;          // short reaction on top of the mood
 Mood act = M_CALM; uint32_t actUntil = 0, nextAct = 8000;   // little things it does by itself
@@ -158,9 +159,10 @@ void bottleFilled() {
 void showSecret() {
   bool fresh = note.length() && clockSet() && noteDay >= dayOf(time(nullptr));
   if (note.length() && !clockSet()) fresh = true;
-  int day = clockSet() ? dayOf(time(nullptr)) : random(1000);
   react(M_WINK, 1500);
-  say(fresh ? note : String(NOTES[day % COUNT(NOTES)]), 1500, true);
+  // Your note first, then two of the built-in ones, then yours again, and so on.
+  say(fresh && noteReads % 3 == 0 ? note : String(PICK(NOTES)), 1500, true);
+  noteReads++;
   noteNew = false;
 }
 
@@ -186,7 +188,7 @@ void onNote(const NetIn &m) {
   if (m.time == noteAt) return;                // the server repeats the note at every reconnect
   note = m.text; noteAt = m.time;
   noteDay = dayOf(m.time + 6 * 3600);          // written after 6 pm counts for tomorrow
-  noteNew = true;
+  noteNew = true; noteReads = 0;
   store.putString("note", note); store.putInt("noteDay", noteDay); store.putUInt("noteAt", noteAt);
   sendState();
 }

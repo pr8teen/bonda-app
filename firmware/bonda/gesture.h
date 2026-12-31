@@ -7,7 +7,7 @@ enum Gesture { G_NONE, G_TAP, G_TRIPLE, G_SHORT, G_HOLD, G_SECRET };
 const uint32_t DEBOUNCE_MS   = 12;
 const uint32_t TAP_MAX_MS    = 450;   // longer than this is not a tap
 const uint32_t HOLD_MS       = 1500;  // "I drank" (counted when she lets go)
-const uint32_t SECRET_MS     = 5000;  // keep holding: secret note
+const uint32_t SECRET_MS     = 8000;  // keep holding past "Let go!": secret note
 const uint32_t TAP_PAUSE_MS  = 600;   // silence that ends a run of taps
 
 struct GestureReader {
