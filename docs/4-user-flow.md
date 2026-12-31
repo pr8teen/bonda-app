@@ -7,10 +7,11 @@
 ```mermaid
 flowchart LR
   H["Bonda's human"] -- touch --> P["Bonda<br>ESP32-C3"]
-  H -- app --> N(("ntfy.sh<br>messages"))
+  H -- pokes --> N(("ntfy.sh<br>messages"))
   P <-- Wi-Fi --> N
   N -- notification --> A["Refill person"]
-  A -- "app or notification buttons" --> N
+  A -- "notification buttons, notes" --> N
+  N -- "status" --> W["App on both phones"]
 ```
 
 The pet and phones never talk directly. They leave messages for each other under the shared room code.

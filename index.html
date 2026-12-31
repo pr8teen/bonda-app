@@ -18,6 +18,7 @@ h1{font-size:26px;margin:0}h2{font-size:18px;margin:0 0 8px}p{margin:0}
 svg{width:100%;max-height:230px;display:block}
 #line{text-align:center;font-weight:700;font-size:19px;min-height:28px}
 button{font:inherit;font-weight:700;border:0;border-radius:14px;padding:14px;min-height:50px;background:var(--ink);color:#fff;width:100%;cursor:pointer}
+.btn{display:block;text-align:center;text-decoration:none;font-weight:700;border-radius:14px;padding:14px;background:var(--ink);color:#fff}
 button.alt{background:var(--soft);color:var(--ink)}
 button.link{background:none;color:var(--ink);text-decoration:underline;width:auto;padding:8px;min-height:44px}
 button:disabled{opacity:.45}
@@ -65,29 +66,36 @@ small{opacity:.8}
     <p id="line" role="status"></p>
 
     <div id="her" class="stack">
-      <button id="drank">I drank</button>
-      <div class="row"><button id="empty" class="alt">Bottle empty</button><button id="poke" class="alt">Poke him</button></div>
+      <div class="card stack">
+        <p>Tell Bonda by touch: <b>hold</b> for "I drank", or <b>3 taps, then hold</b> for "bottle empty".</p>
+        <button id="poke" class="alt">Poke him</button>
+      </div>
       <div class="card row"><p><span class="num" id="drinks">–</span><br>drinks today</p><p><span class="num" id="total">–</span><br>bottles so far</p></div>
     </div>
 
     <div id="me" class="stack">
       <div class="card stack">
         <h2 id="bottle">Bottle</h2>
-        <button id="filled">Filled</button>
-        <div class="row"><button id="omw" class="alt">On my way</button><button id="cant" class="alt">Not now</button></div>
+        <p id="bottleInfo"></p>
       </div>
       <form class="card stack" id="noteForm">
         <label for="note"><h2>Secret note of the day</h2></label>
         <textarea id="note" maxlength="160" placeholder="You're the semicolon to my statement"></textarea>
         <small id="noteInfo">She holds the pet for 5 seconds to read it. Sent after 6 pm, it counts for tomorrow.</small>
-        <button>Send note</button>
+        <button>Copy note</button>
       </form>
       <form class="card stack" id="sayForm">
         <label for="say"><h2>Make Bonda say it now</h2></label>
         <input id="say" maxlength="80" placeholder="Oye Golendera, sip!">
         <small>This pops up on her desk right away, so anyone nearby can read it.</small>
-        <button class="alt">Say it</button>
+        <button class="alt">Copy message</button>
       </form>
+    </div>
+    <div id="sendBox" class="card stack" hidden>
+      <h2>Copied. Now send it in ntfy</h2>
+      <input id="copied" readonly aria-label="Text to send">
+      <p>Open ntfy, paste this as the message and send it.</p>
+      <a class="btn" id="openNtfy" target="_blank" rel="noopener">Open ntfy</a>
     </div>
     <button class="link" id="change">Change phone settings</button>
   </section>
@@ -105,15 +113,13 @@ if (/^#pet-\w+$/.test(location.hash)) { $('room').value = location.hash.slice(1)
 let toastTimer;
 function toast(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 3000); }
 
-async function post(topic, body, headers) {
-  const r = await fetch(HOST + room + topic, { method: 'POST', body, headers });
-  if (!r.ok) throw new Error(r.status === 429 ? 'Too many messages. Wait a bit.' : 'Could not send. Try again.');
-}
-async function act(btn, topic, body, done, headers) {
-  btn.disabled = true;
-  try { await post(topic, body, headers); toast(done); return true; }
-  catch (e) { toast(e instanceof TypeError ? 'No internet. Not sent.' : e.message); return false; }
-  finally { setTimeout(() => btn.disabled = false, 1500); }
+// ntfy refuses messages sent by other web pages, so the app prepares the text and ntfy sends it.
+async function handOver(topic, text) {
+  $('copied').value = text; $('openNtfy').href = HOST + room + topic;
+  $('sendBox').querySelector('h2').textContent = 'Copied. Now send it in ntfy';
+  $('sendBox').hidden = false; $('sendBox').scrollIntoView({ block: 'nearest' });
+  try { await navigator.clipboard.writeText(text); }
+  catch { $('sendBox').querySelector('h2').textContent = 'Copy this and send it in ntfy'; $('copied').select(); }
 }
 
 // The pet's screen only has plain letters.
@@ -143,7 +149,7 @@ function render() {
   $('line').textContent = line;
   $('drinks').textContent = s ? s.drinks : '–'; $('total').textContent = s ? s.total : '–';
   $('bottle').textContent = s && s.called ? 'Refill needed' : 'No refill needed';
-  $('omw').disabled = $('cant').disabled = $('filled').disabled = !(s && s.called);
+  $('bottleInfo').textContent = s && s.called ? 'Answer with the buttons on the ntfy notification: On my way, Filled or Not now.' : 'You will get an ntfy notification when it is empty.';
   $('seen').textContent = s ? 'Updated ' + new Date(s.at * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
 }
 
@@ -165,7 +171,7 @@ function show() {
   $('setup').hidden = !!ready; $('home').hidden = !ready;
   if (!ready) return;
   $('her').hidden = role !== 'her'; $('me').hidden = role !== 'me';
-  render(); connect(); post('-cmd', 'sync').catch(() => {});
+  $('sendBox').hidden = true; render(); connect();
 }
 
 document.querySelectorAll('[data-role]').forEach(b => b.onclick = () => {
@@ -175,20 +181,15 @@ document.querySelectorAll('[data-role]').forEach(b => b.onclick = () => {
 });
 $('change').onclick = () => { $('room').value = room; localStorage.removeItem('role'); role = ''; if (source) source.close(); show(); };
 
-$('drank').onclick = e => act(e.target, '-cmd', 'drank', 'Gulp! Told Bonda.');
-$('empty').onclick = e => { if (confirm('Bottle empty? This calls for a refill.')) act(e.target, '-cmd', 'empty', 'Bonda is calling for a refill.'); };
 const POKES = ['Poke!', 'Bonda is bored. Entertain.', 'Poke poke poke', 'Golendera demands attention', 'Hello?? Refill guy??'];
-$('poke').onclick = e => act(e.target, '-alert', POKES[Math.random() * POKES.length | 0], 'Poked!', { Title: 'Poke', Tags: 'point_right' });
-$('omw').onclick = e => act(e.target, '-cmd', 'omw', 'Bonda is telling her.');
-$('cant').onclick = e => act(e.target, '-cmd', 'cant', 'Bonda will suggest a walk.');
-$('filled').onclick = e => act(e.target, '-cmd', 'filled', 'Refill done!');
-$('noteForm').onsubmit = async e => {
+$('poke').onclick = () => handOver('-alert', POKES[Math.random() * POKES.length | 0]);
+$('noteForm').onsubmit = e => {
   e.preventDefault(); const t = plain($('note').value); if (!t) return toast('Write a note first. Emoji cannot be shown.');
-  if (await act(e.submitter, '-cmd', 'note|' + t, 'Secret note sent.')) { $('note').value = ''; $('noteInfo').dataset.sent = 1; $('noteInfo').textContent = 'Sent: ' + t; }
+  $('noteInfo').dataset.sent = 1; handOver('-cmd', 'note|' + t);
 };
-$('sayForm').onsubmit = async e => {
+$('sayForm').onsubmit = e => {
   e.preventDefault(); const t = plain($('say').value); if (!t) return toast('Write something first. Emoji cannot be shown.');
-  if (await act(e.submitter, '-cmd', 'say|' + t, 'Bonda will say it.')) $('say').value = '';
+  handOver('-cmd', 'say|' + t);
 };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && room && role) connect(); });
 setInterval(() => { if (room && role) render(); }, 30000);

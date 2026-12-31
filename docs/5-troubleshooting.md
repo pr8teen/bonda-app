@@ -26,7 +26,7 @@ First, open **Tools > Serial Monitor** at **115200 baud**. Bonda says what it's 
 | Touch does nothing, no `[touch]` lines | Check the signal wire on GPIO 7. |
 | It acts touched all the time | Keep the wires away from the pad and unplug it for a moment. The sensor adjusts itself at power-on. |
 | 3 taps does nothing | Tap a little quicker, then pause. 4 taps is petting. |
-| "Already called!" | An alert is open. Press **Filled** or **Not now** in the admin app, or wait 45 minutes. |
+| "Already called!" | An alert is open. Press **Filled** or **Not now** on the ntfy notification, or wait 45 minutes. |
 
 ## Wi-Fi and messages
 
@@ -37,6 +37,7 @@ First, open **Tools > Serial Monitor** at **115200 baud**. Bonda says what it's 
 | `result 429` | ntfy's free daily limit is used up. Everyone on the same internet connection shares it. Alerts retry; other messages don't. |
 | `result -1` or another negative number | No connection to ntfy.sh. The office network may block it. Try a hotspot. |
 | Alert sent, phone silent | In ntfy, check the topic is the room code plus `-alert`, and that notifications are allowed. |
+| A note or message never reaches Bonda | It must go to the `-cmd` topic, not `-alert`, and start with `note\|` or `say\|`. |
 | App says "Waiting for Bonda..." | The pet is off or offline, or the room codes differ. |
 | App page says 404 | Turn on GitHub Pages ([Setup, Part B](2-setup.md)) and wait a couple of minutes. |
 

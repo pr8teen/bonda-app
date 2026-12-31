@@ -38,11 +38,10 @@ Good morning tip: Bonda sleeps until your first touch of the day.
 2. Tap the button with your name.
 3. Browser menu > **Add to Home Screen**.
 
-| Button | What it does |
-|---|---|
-| **I drank** | Same as the hold. Handy in meetings. |
-| **Bottle empty** | Calls for a refill |
-| **Poke him** | Sends a poke. No reason needed. |
+The app shows how thirsty Bonda is, your drinks today and your bottles so far. Drinks and empty bottles
+are logged by touching Bonda.
+
+**Poke him** copies a poke. Tap **Open ntfy**, paste and send. No reason needed.
 
 Your sips show only on your phone. The refill person's app shows just the bottle.
 
