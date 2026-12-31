@@ -50,3 +50,7 @@ First, open **Tools > Serial Monitor** at **115200 baud**. Bonda says what it's 
 ## Someone else has the login
 In EMQX, under **Access Control > Authentication**, delete the old login and add a new one. Make a new room code too. Update `config.h`, upload,
 then change the settings on both phones and the topic in ntfy.
+
+## Stray dots or lines on the screen
+The wire to the screen runs fast to keep the movement smooth. If your screen can't keep up, add
+`#define SCREEN_HZ 400000` to `config.h` and upload again.

@@ -40,11 +40,15 @@ struct Face {
 // ---------- small shapes ----------
 static void hline(Adafruit_GFX &g, int x0, int x1, int y, int c) { if (x1 >= x0) g.drawFastHLine(x0, y, x1 - x0 + 1, c); }
 
+// Sines worked out once, at the start.
+static int8_t wavy[256];                     // 1.6 * sin, rounded, for water and wobbly mouths
+static float arcCos[15], arcSin[15];
+
 static void arc(Adafruit_GFX &g, float cx, float cy, float rx, float ry, bool top, int thick) {
   int px = 0, py = 0;
   for (int i = 0; i <= 14; i++) {
-    float a = PI * i / 14 + (top ? PI : 0);
-    int x = lroundf(cx + rx * cosf(a)), y = lroundf(cy + ry * sinf(a));
+    float turn = top ? -1 : 1;
+    int x = lroundf(cx + turn * rx * arcCos[i]), y = lroundf(cy + turn * ry * arcSin[i]);
     if (i) for (int k = 0; k < thick; k++) { g.drawLine(px, py + k, x, y + k, 1); g.drawLine(px + k, py, x + k, y, 1); }
     px = x; py = y;
   }
@@ -60,7 +64,9 @@ static void drawHeart(Adafruit_GFX &g, int x, int y, int s) {
 
 // Half width of an eye at a height, as a table so it costs nothing while animating.
 static uint8_t edge[2][65];
-static void buildEdges() {
+static void buildTables() {
+  for (int i = 0; i < 256; i++) wavy[i] = lroundf(1.6f * sinf(i * 2 * PI / 256));
+  for (int i = 0; i < 15; i++) { arcCos[i] = cosf(PI * i / 14); arcSin[i] = sinf(PI * i / 14); }
   for (int k = 0; k < 2; k++) {
     float p = k ? 3.4f : 2.1f;
     for (int i = 0; i <= 64; i++) edge[k][i] = lroundf(255 * powf(1 - powf(i / 64.0f, p), 1 / p));
@@ -71,7 +77,7 @@ static int halfWidth(bool square, int y, int rx, int ry) {
   if (y >= ry) return -1;
   return (rx * edge[square][y * 64 / ry] + 127) / 255;
 }
-static int isqrt(int v) { return v < 0 ? -1 : (int)sqrtf(v); }
+static int isqrt(int v) { int r = -1; while ((r + 1) * (r + 1) <= v) r++; return r; }
 
 // ---------- eyes ----------
 static void drawOpenEye(Adafruit_GFX &g, int cx, int cy, const Look &k, int rx, int ry, int pr, const Face &f, int side) {
@@ -79,7 +85,7 @@ static void drawOpenEye(Adafruit_GFX &g, int cx, int cy, const Look &k, int rx, 
   bool sad = f.mood == M_SAD || f.mood == M_CRY, flat = f.mood == M_FLAT || f.mood == M_SULK;
   int lx = lroundf(f.lookX), ly = lroundf(f.lookY);
   int8_t wave[64];
-  if (!k.solid) for (int i = 0; i < 2 * rx + 1 && i < 64; i++) wave[i] = lroundf(1.6f * sinf(i * 0.32f + f.t / 170.0f + side));
+  if (!k.solid) for (int i = 0; i < 2 * rx + 1 && i < 64; i++) wave[i] = wavy[(i * 13 + f.t * 6 / 25 + side * 41) & 255];
 
   for (int y = -ry + 1; y < ry; y++) {
     int w = halfWidth(k.square, y, rx, ry);
@@ -155,7 +161,7 @@ static void drawMouth(Adafruit_GFX &g, int x, int y, const Face &f) {
       break;
     }
     case M_CRY: arc(g, x, y + 6, 6, 5, true, 2); break;
-    case M_SAD: for (int i = -7; i <= 7; i++) g.drawFastVLine(x + i, y + 3 + lroundf(1.6f * sinf(i * 0.9f + f.t / 140.0f)), 2, 1); break;
+    case M_SAD: for (int i = -7; i <= 7; i++) g.drawFastVLine(x + i, y + 3 + wavy[(i * 37 + f.t * 3 / 10) & 255], 2, 1); break;
     case M_FLAT: case M_SULK: g.fillRect(x - 4, y + 3, 9, 2, 1); break;
     case M_YAWN: g.fillCircle(x, y + 3, 5, 1); break;
     case M_ASK: case M_SLEEP: g.drawCircle(x, y + 3, 3, 1); g.drawCircle(x, y + 3, 2, 1); break;
@@ -164,7 +170,7 @@ static void drawMouth(Adafruit_GFX &g, int x, int y, const Face &f) {
 }
 
 void drawFace(Adafruit_GFX &g, const Face &f) {
-  if (!edge[0][0]) buildEdges();
+  if (!edge[0][0]) buildTables();
   const Look &k = LOOKS[f.look % LOOK_COUNT];
   float fit = 1 - 0.16f * f.strip;
   int rx = lroundf(k.rx * fit * (1 + f.squish)), ry = lroundf(k.ry * fit * (1 - f.squish));
@@ -218,14 +224,14 @@ int textWidth(const char *s) {
 // How long a line stays up: long ones slide past, so they need more time.
 uint32_t textTime(const char *s) {
   int w = textWidth(s);
-  return w > 126 ? 2100 + (w - 120) * 22 : 2700;
+  return w > 126 ? 2100 + (w - 122) * 16 : 2700;
 }
 void drawStrip(Adafruit_GFX &g, const char *s, uint32_t age, float show) {
   int top = 64 - lroundf(STRIP_H * show);
   if (top >= 64) return;
   g.fillRect(0, top, 128, 64 - top, 0);
   int w = textWidth(s), x = (128 - w) / 2;
-  if (w > 126) x = max(2 - (age > 900 ? (int)(age - 900) / 22 : 0), 124 - w);
+  if (w > 126) x = max(2 - (age > 896 ? (int)(age - 888) / 16 : 0), 124 - w);   // one dot per picture: an even glide
   g.setFont(&FreeSansBold9pt7b); g.setTextSize(1); g.setTextColor(1); g.setTextWrap(false);
   g.setCursor(x, top + 13);
   g.print(s);

@@ -9,9 +9,8 @@
 //
 // Settings: config.h   What it says: lines.h
 
-#include <Wire.h>
-#include <Adafruit_SH110X.h>
 #include "config.h"
+#include "screen.h"
 #include "gesture.h"
 #include "face.h"
 #include "lines.h"
@@ -26,12 +25,14 @@
 #define BIRTHDAY_MONTH 0
 #endif
 
-Adafruit_SH1106G oled(128, 64, &Wire, -1);
+Screen oled;
 GestureReader touch;
 Preferences store;
 Face face;
 
 const uint32_t MINUTE = 60000;
+const uint32_t FRAME = 16;        // milliseconds per picture: 62 a second
+uint32_t clk = 0;                 // the time of the current picture. It never runs backwards.
 
 float dryMin = 0;                 // minutes since the last drink (paused while asleep)
 uint32_t lastDrinkEpoch = 0;
@@ -88,18 +89,18 @@ const char *chatLine() {
 void burst(char kind, int n) {
   for (int i = 0; i < SPARKS && n; i++) {
     Spark &s = face.sparks[i];
-    if ((int32_t)(s.until - millis()) > 0) continue;
-    s = { kind, 20.0f + random(88), 34.0f + random(8), (random(50) - 25) / 1000.0f, -(35 + random(30)) / 1000.0f, millis() + 900 + random(400) };
+    if ((int32_t)(s.until - clk) > 0) continue;
+    s = { kind, 20.0f + random(88), 34.0f + random(8), (random(50) - 25) / 1000.0f, -(35 + random(30)) / 1000.0f, clk + 900 + random(400) };
     n--;
   }
 }
-void react(Mood m, uint32_t ms) { flash = m; flashUntil = millis() + ms; }
+void react(Mood m, uint32_t ms) { flash = m; flashUntil = clk + ms; }
 void say(const String &s, uint32_t delayMs = 0, bool secret = false) {
   bubble = s; bubbleSecret = secret;
-  bubbleAt = millis() + delayMs;
+  bubbleAt = clk + delayMs;
   bubbleFor = textTime(s.c_str()) + (secret ? 1500 : 0);
 }
-bool talking() { return bubble.length() && (int32_t)(millis() - bubbleAt) >= 0; }
+bool talking() { return bubble.length() && (int32_t)(clk - bubbleAt) >= 0; }
 int dayOf(time_t t) { struct tm d; localtime_r(&t, &d); return d.tm_year * 366 + d.tm_yday; }
 bool workTime() {
   if (!clockSet()) return true;          // unknown time: stay awake
@@ -129,7 +130,7 @@ void drank() {
   dryMin = 0; stageBefore = 0; drinks++;
   if (clockSet()) lastDrinkEpoch = time(nullptr);
   react(M_HAPPY, 3500);
-  moveUntil = millis() + 1500;
+  moveUntil = clk + 1500;
   burst('d', 8);
   say(PICK(DRANK), 300);
   save(); sendState();
@@ -137,7 +138,7 @@ void drank() {
 
 void bottleEmpty() {
   if (called) { say("Already called!"); return; }
-  called = true; replied = false; calledAt = millis();
+  called = true; replied = false; calledAt = clk;
   notify(false, "Bottle empty! Refill mission for you \xF0\x9F\x92\xA7");
   react(M_HAPPY, 4000);
   say("Refill called!", 800);
@@ -149,7 +150,7 @@ void bottleFilled() {
   called = false; bottles++; totalBottles++;
   dryMin = min(dryMin, (float)MIN_HINT - 10);   // fresh start, but she still has to sip
   stageBefore = stage();
-  react(M_HAPPY, 5000); moveUntil = millis() + 2500;
+  react(M_HAPPY, 5000); moveUntil = clk + 2500;
   say("Full bottle! Cheers", 1500);
   save(); sendState();
 }
@@ -164,12 +165,12 @@ void showSecret() {
 }
 
 void fallAsleep() {
-  asleep = true; sleepAt = millis(); bubble = ""; askUntil = 0; flashUntil = 0;
+  asleep = true; sleepAt = clk; bubble = ""; askUntil = 0; flashUntil = 0;
   sendState();
 }
 void wake() {
   bool newDay = clockSet() && today != dayOf(time(nullptr));
-  asleep = false; stageBefore = stage(); lastNudge = millis(); nextChat = millis() + 90000;
+  asleep = false; stageBefore = stage(); lastNudge = clk; nextChat = clk + 90000;
   if (newDay) {
     today = dayOf(time(nullptr)); drinks = bottles = pokes = 0;
     dryMin = 0; stageBefore = 0; lastDrinkEpoch = time(nullptr);
@@ -177,7 +178,7 @@ void wake() {
     save();
     say(PICK(HELLO), 600);
   }
-  react(M_HAPPY, 3000); moveUntil = millis() + 1500;
+  react(M_HAPPY, 3000); moveUntil = clk + 1500;
   sendState();
 }
 
@@ -223,7 +224,7 @@ void onMessage(const NetIn &m) {
   if (s == "drank") drank();
   else if (s == "empty") bottleEmpty();
   else if (s == "filled") bottleFilled();
-  else if (s == "omw" && called) { replied = true; react(M_HAPPY, 6000); moveUntil = millis() + 3000; say("Refill incoming!", 1000); }
+  else if (s == "omw" && called) { replied = true; react(M_HAPPY, 6000); moveUntil = clk + 3000; say("Refill incoming!", 1000); }
   else if (s == "cant" && called) { called = false; say("He's busy. Walk time?"); sendState(); }
   else if (s.startsWith("say|")) { react(M_HAPPY, 2000); say(s.substring(4), 1000); }
 }
@@ -278,16 +279,17 @@ void onGesture(Gesture g, uint32_t now) {
 }
 
 void feed(bool pin, uint32_t at) {
+  if ((int32_t)(at - clk) > 0) clk = at; else at = clk;
   bool wasDown = touch.down;
   Gesture g = touch.update(pin, at);
   if (touch.down && !wasDown) fingerDown(at);
   if (askUntil && touch.down) askUntil = at + 1500;             // do not time out mid-hold
   onGesture(g, at);
 }
-void onTouch(uint32_t now) {
+void onTouch() {
   Edge e;
   while (xQueueReceive(edges, &e, 0) == pdTRUE) { feed(touch.raw, e.at); feed(e.pin, e.at); }
-  feed(touch.raw, now);
+  feed(touch.raw, millis());
 }
 
 // ---------- once per frame ----------
@@ -340,7 +342,6 @@ void animate(uint32_t now, uint32_t dt) {
   bool holding = held > TAP_MAX_MS;
   float want = constrain(1 - dryMin / MIN_SULK, 0.0f, 1.0f);
   if (holding && !askUntil) want = max(want, min(1.0f, held / (float)HOLD_MS));
-  face.level += (want - face.level) * (holding ? 0.3f : 0.12f);
 
   static const Mood byStage[] = { M_CALM, M_FLAT, M_SAD, M_CRY, M_SULK };
   if (asleep) face.mood = M_SLEEP;
@@ -361,14 +362,22 @@ void animate(uint32_t now, uint32_t dt) {
     lookToY = stage() > 0 ? 4 : random(-2, 3);                // thirsty: glances down at the bottle
   }
   if (stage() == 4) lookToX = 8;                              // sulking: looks away
-  face.lookX += (lookToX - face.lookX) * 0.25f;
-  face.lookY += (lookToY - face.lookY) * 0.25f;
 
-  // Jelly: flat while pressed, wobbles back when let go.
-  if (touch.down) { face.squish += (0.2f - face.squish) * 0.5f; squishV = 0; }
-  else {
-    squishV = (squishV - face.squish * 0.22f) * 0.82f;
-    face.squish = constrain(face.squish + squishV, -0.16f, 0.24f);
+  // Movement goes in equal steps of time, so it looks the same however fast the pictures come.
+  static uint32_t stepped = 0;
+  uint32_t steps = (now - stepped + FRAME / 2) / FRAME;
+  if (steps > 6) { steps = 6; stepped = now; } else stepped += steps * FRAME;
+  while (steps--) {
+    face.level += (want - face.level) * (holding ? 0.3f : 0.12f);
+    face.lookX += (lookToX - face.lookX) * 0.25f;
+    face.lookY += (lookToY - face.lookY) * 0.25f;
+    face.strip += ((talking() || holding ? 1 : 0) - face.strip) * 0.2f;
+    // Jelly: flat while pressed, wobbles back when let go.
+    if (touch.down) { face.squish += (0.2f - face.squish) * 0.5f; squishV = 0; }
+    else {
+      squishV = (squishV - face.squish * 0.22f) * 0.82f;
+      face.squish = constrain(face.squish + squishV, -0.16f, 0.24f);
+    }
   }
 
   face.dx = sinf(now / 47000.0f * 2 * PI) * 2;                // slow drift against burn-in
@@ -378,13 +387,12 @@ void animate(uint32_t now, uint32_t dt) {
     face.dy -= fabsf(sinf(now / 110.0f)) * 4;
   }
   for (Spark &p : face.sparks) { p.x += p.vx * dt; p.y += p.vy * dt; }
-  face.strip += ((talking() || holding ? 1 : 0) - face.strip) * 0.3f;
   if (face.strip < 0.02f) face.strip = 0;
   face.dot = noteNew && !asleep;
 }
 
 void draw(uint32_t now) {
-  oled.clearDisplay();
+  oled.clear();
   bool off = asleep && !workTime() && now - sleepAt > 60000;   // night: screen really off
   if (!off) {
     drawFace(oled, face);
@@ -401,11 +409,11 @@ void draw(uint32_t now) {
       if (face.strip > 0) drawStrip(oled, shown.c_str(), now - shownAt, face.strip);
     }
   }
-  oled.display();
+  oled.show();
 
   static int light = -1;
   int level = asleep ? 1 : 180;
-  if (level != light) { oled.setContrast(level); light = level; }
+  if (level != light) { oled.light(level); light = level; }
 }
 
 void setup() {
@@ -415,7 +423,7 @@ void setup() {
 #endif
   Wire.begin(SDA_PIN, SCL_PIN);
   pinMode(TOUCH_PIN, INPUT);
-  if (!oled.begin(0x3C, true)) Serial.println("[screen] not found, check SDA 8 / SCL 9");
+  if (!oled.start()) Serial.println("[screen] not found, check SDA 8 / SCL 9");
   oled.setTextColor(1);
 
   // Start-up: eyes fill with water. Holding the pad now opens Wi-Fi setup.
@@ -427,13 +435,14 @@ void setup() {
     held = digitalRead(TOUCH_PIN) ? held + (now - prev) + 1 : 0;
     prev = now;
     if (held > 2000) {
-      oled.clearDisplay(); oled.setCursor(0, 8);
+      oled.clear(); oled.setCursor(0, 8);
       oled.print("Wi-Fi setup\n\nJoin: " PORTAL_SSID "\nPass: " PORTAL_PASS "\nOpen: 192.168.4.1");
-      oled.display();
+      oled.show();
       portalRun();
     }
     face.t = now; face.level = min(1.0f, (now - start) / 3000.0f);
-    oled.clearDisplay(); drawFace(oled, face); oled.display();
+    oled.clear(); drawFace(oled, face); oled.show();
+    delay(5);
   }
 
   lastDrinkEpoch = store.getUInt("last", 0); drinks = store.getInt("drinks", 0); bottles = store.getInt("bottles", 0);
@@ -441,7 +450,8 @@ void setup() {
   note = store.getString("note", ""); noteDay = store.getInt("noteDay", -1); noteAt = store.getUInt("noteAt", 0);
   Serial.println("[bonda] awake");
   randomSeed(esp_random());
-  nextChat = millis() + 90000;
+  clk = millis();
+  nextChat = clk + 90000;
   edges = xQueueCreate(64, sizeof(Edge));
   xTaskCreate(touchTask, "touch", 2048, nullptr, 5, nullptr);
   vTaskPrioritySet(nullptr, 2);                // the face goes before the network
@@ -450,10 +460,11 @@ void setup() {
 }
 
 void loop() {
-  static uint32_t last = millis();
-  uint32_t now = millis(), dt = now - last;
+  static uint32_t last = millis(), next = last;
+  uint32_t start = millis();
+  onTouch();
+  uint32_t now = clk, dt = now - last;
   last = now;
-  onTouch(now);
   if (askUntil && now >= askUntil) askUntil = 0;
   wantReplies = called;
   NetIn in;
@@ -462,8 +473,18 @@ void loop() {
   animate(now, dt);
   draw(now);
 
-  static uint32_t frames = 0, since = now;
+  // One report a minute, for the Serial Monitor.
+  static uint32_t frames = 0, slowest = 0, since = now;
   frames++;
-  if (now - since >= 60000) { Serial.printf("[screen] %lu pictures a second\n", (unsigned long)(frames * 1000 / (now - since))); frames = 0; since = now; }
-  delay(2);
+  slowest = max(slowest, (uint32_t)millis() - start);
+  if (now - since >= MINUTE) {
+    Serial.printf("[screen] %lu pictures a second, slowest took %lu ms\n", (unsigned long)((frames * 1000 + 500) / (now - since)), (unsigned long)slowest);
+    frames = slowest = 0; since = now;
+  }
+
+  // Wait for the next beat, so the pictures come evenly. Always a short rest, so Wi-Fi gets its turn.
+  next += FRAME;
+  int32_t rest = next - millis();
+  if (rest < 1) { rest = 1; next = millis() + 1; }
+  delay(rest);
 }

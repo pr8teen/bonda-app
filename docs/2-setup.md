@@ -89,7 +89,7 @@ each day starts with the first touch.
 | Tap 3 times, wait, then hold until "Let go!" | "Refill called!" |
 | Keep holding 5 seconds | A wink, then a note. Touch to hide it |
 
-Once a minute, Serial Monitor also shows how smooth it is: `[screen] 30 pictures a second` or so is good.
+Once a minute, Serial Monitor also shows how smooth it is: `[screen] 62 pictures a second` is full speed.
 
 **Don't want to wait 40 minutes to see it get thirsty?** In `config.h`, set `MIN_HINT 1`, `MIN_PUPPY 2`,
 `MIN_DRAMA 3`, `MIN_SULK 4`, then upload. Put back `40`, `60`, `90`, `120` when you're done.
