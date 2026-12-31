@@ -1,216 +1,238 @@
-// Draws the pet. Works on any Adafruit_GFX target, so it can be previewed on a PC.
+// Draws the pet: two big eyes and a mouth, with a text strip underneath.
+// Works on any Adafruit_GFX target, so it can be previewed on a PC.
+// The ESP32-C3 has no fast decimal maths, so everything is drawn in whole rows, never pixel by pixel.
 #pragma once
 #include <Adafruit_GFX.h>
+#include <Fonts/FreeSansBold9pt7b.h>
 #include <math.h>
 #include <string.h>
 
-enum Mood { M_HAPPY, M_HINT, M_PUPPY, M_DRAMA, M_SULK, M_LOVE, M_PROUD, M_SLEEP, M_ASK, M_EXCITED, M_WINK };
+enum Mood { M_CALM, M_HAPPY, M_GIGGLE, M_HEART, M_FLAT, M_SAD, M_CRY, M_SULK, M_ASK, M_WINK, M_SLEEP, M_YAWN, M_SING };
+
+// The looks. The app chooses one by number, so keep the order the same as in index.html.
+struct Look { const char *name; int8_t gap, rx, ry, pupil; bool square, solid, lashes; };
+static const Look LOOKS[] = {
+  { "Puddle", 34, 24, 25, 13, true,  false, false },
+  { "Boba",   35, 25, 25, 16, false, false, false },
+  { "Mochi",  30, 11, 17, 0,  false, true,  false },
+  { "Doe",    32, 20, 25, 13, false, false, true  },
+};
+const int LOOK_COUNT = sizeof(LOOKS) / sizeof(LOOKS[0]);
+
+struct Spark { char kind; float x, y, vx, vy; uint32_t until; };   // h heart, s star, n note, d drop
+const int SPARKS = 12;
 
 struct Face {
-  Mood mood = M_HAPPY;
+  uint8_t look = 3;
+  Mood mood = M_CALM;
   float level = 1;          // water in the eyes, 0..1
   float lookX = 0, lookY = 0;
   float blink = 0;          // 0 open, 1 shut
   float squish = 0;         // + = pressed flat and wide
-  float dx = 0, dy = 0;     // whole-body offset
-  uint32_t t = 0;           // ms, drives waves, tears, hearts
-  bool dot = false;         // tiny "there is a new note" pixel
+  float dx = 0, dy = 0;
+  float strip = 0;          // 0 = no text, 1 = text showing (the face makes room)
+  bool blush = false;
+  bool dot = false;         // tiny "there is a new note" square
+  uint32_t t = 0;
+  Spark sparks[SPARKS] = {};
 };
 
-static void arc(Adafruit_GFX &g, float cx, float cy, float rx, float ry, float a0, float a1) {
-  float px = 0, py = 0;
-  for (int i = 0; i <= 12; i++) {
-    float a = a0 + (a1 - a0) * i / 12;
-    float x = cx + rx * cosf(a), y = cy + ry * sinf(a);
-    if (i) { g.drawLine(px, py, x, y, 1); g.drawLine(px, py + 1, x, y + 1, 1); }
+// ---------- small shapes ----------
+static void hline(Adafruit_GFX &g, int x0, int x1, int y, int c) { if (x1 >= x0) g.drawFastHLine(x0, y, x1 - x0 + 1, c); }
+
+static void arc(Adafruit_GFX &g, float cx, float cy, float rx, float ry, bool top, int thick) {
+  int px = 0, py = 0;
+  for (int i = 0; i <= 14; i++) {
+    float a = PI * i / 14 + (top ? PI : 0);
+    int x = lroundf(cx + rx * cosf(a)), y = lroundf(cy + ry * sinf(a));
+    if (i) for (int k = 0; k < thick; k++) { g.drawLine(px, py + k, x, y + k, 1); g.drawLine(px + k, py, x + k, y, 1); }
     px = x; py = y;
   }
 }
-
-// Round body whose cheeks bulge out low on both sides.
-static void drawBody(Adafruit_GFX &g, float cx, float cy, float squish) {
-  const int N = 72;
-  float px = 0, py = 0;
-  for (int i = 0; i <= N; i++) {
-    float a = 2 * PI * i / N, c = cosf(a), s = sinf(a);
-    float d = s - 0.45f;                                 // +y is down, so cheeks sit low
-    float puff = 7 * expf(-d * d * 5) * c * (1 + squish * 3);
-    float x = cx + (c < 0 ? -1 : 1) * powf(fabsf(c), 0.72f) * 43 * (1 + squish) + puff;
-    float y = cy + (s < 0 ? -1 : 1) * powf(fabsf(s), 0.8f) * 27 * (1 - squish);
-    if (i) { g.drawLine(px, py, x, y, 1); g.drawLine(px, py + 1, x, y + 1, 1); }
-    px = x; py = y;
-  }
+static void thickLine(Adafruit_GFX &g, int x0, int y0, int x1, int y1, int thick) {
+  for (int k = 0; k < thick; k++) g.drawLine(x0, y0 + k, x1, y1 + k, 1);
 }
-
-// Little sprout: perky when watered, droopy when dry.
-static void drawSprout(Adafruit_GFX &g, float cx, float top, float level) {
-  float lift = 5 * level - 1;
-  g.drawLine(cx, top, cx, top - 4, 1);
-  for (int s = -1; s <= 1; s += 2) {
-    g.drawLine(cx, top - 4, cx + s * 4, top - 4 - lift, 1);
-    g.drawLine(cx + s * 4, top - 4 - lift, cx + s * 7, top - 3 - lift, 1);
-    g.drawLine(cx + s * 7, top - 3 - lift, cx, top - 3, 1);
-  }
-}
-
-// An eye is a glass of water: white = water, black = empty.
-static void drawEye(Adafruit_GFX &g, float cx, float cy, const Face &f, int side) {
-  const float RX = 12.5f;
-  float ry = 14 * (1 - f.blink);
-  if (ry < 1.5f) { g.fillRect(cx - 11, cy, 23, 2, 1); return; }
-  float surface = 14 - 28 * f.level;
-  float pr = f.mood == M_PUPPY ? 8.5f : f.mood == M_DRAMA ? 5 : 7;
-  float pcx = f.lookX, pcy = f.lookY;
-  for (int y = -15; y <= 15; y++) {
-    for (int x = -13; x <= 13; x++) {
-      float ex = x / RX, ey = y / ry;
-      float r2 = powf(fabsf(ex), 2.6f) + powf(fabsf(ey), 2.6f);   // soft egg
-      if (r2 > 1) continue;
-      if (f.mood == M_PUPPY || f.mood == M_DRAMA) {       // sad outer lids
-        if (y < -10 + side * x * 0.35f) continue;
-      }
-      if (f.mood == M_HINT && y < -8) continue;           // unimpressed lids
-      float ix = x / (RX - 1.6f), iy = y / fmaxf(ry - 1.6f, 0.5f);
-      bool rim = powf(fabsf(ix), 2.6f) + powf(fabsf(iy), 2.6f) > 1;
-      if (f.mood == M_HINT && y < -6) rim = true;
-      if ((f.mood == M_PUPPY || f.mood == M_DRAMA) && y < -8.4f + side * x * 0.35f) rim = true;
-      bool on = rim;
-      if (!rim) {
-        on = y > surface + 1.4f * sinf(x * 0.45f + f.t / 180.0f + side);
-        float qx = x - pcx, qy = y - pcy;
-        float q2 = qx * qx + qy * qy;
-        bool pupil = q2 < pr * pr;
-        if (pupil) on = !on && q2 > (pr - 1.5f) * (pr - 1.5f);   // dark, with a bright ring above the water
-        float gx = qx - pr * 0.38f, gy = qy + pr * 0.4f;
-        float gr = pr * 0.34f;
-        if (gx * gx + gy * gy < gr * gr) on = true;       // glint
-        gx = qx + pr * 0.4f; gy = qy - pr * 0.4f;
-        if (f.mood == M_PUPPY && gx * gx + gy * gy < 2.5f) on = true;
-      }
-      if (on) g.drawPixel(cx + x, cy + y, 1);
-    }
-  }
-}
-
-static void drawHeart(Adafruit_GFX &g, int x, int y) {
+static void drawHeart(Adafruit_GFX &g, int x, int y, int s) {
   static const uint8_t row[6] = { 0x36, 0x7F, 0x7F, 0x3E, 0x1C, 0x08 };
   for (int r = 0; r < 6; r++)
-    for (int c = 0; c < 7; c++) if (row[r] >> (6 - c) & 1) g.drawPixel(x + c, y + r, 1);
+    for (int c = 0; c < 7; c++) if (row[r] >> (6 - c) & 1) g.fillRect(x + c * s, y + r * s, s, s, 1);
 }
 
-static void drawMouth(Adafruit_GFX &g, float cx, float y, const Face &f) {
+// Half width of an eye at a height, as a table so it costs nothing while animating.
+static uint8_t edge[2][65];
+static void buildEdges() {
+  for (int k = 0; k < 2; k++) {
+    float p = k ? 3.4f : 2.1f;
+    for (int i = 0; i <= 64; i++) edge[k][i] = lroundf(255 * powf(1 - powf(i / 64.0f, p), 1 / p));
+  }
+}
+static int halfWidth(bool square, int y, int rx, int ry) {
+  if (y < 0) y = -y;
+  if (y >= ry) return -1;
+  return (rx * edge[square][y * 64 / ry] + 127) / 255;
+}
+static int isqrt(int v) { return v < 0 ? -1 : (int)sqrtf(v); }
+
+// ---------- eyes ----------
+static void drawOpenEye(Adafruit_GFX &g, int cx, int cy, const Look &k, int rx, int ry, int pr, const Face &f, int side) {
+  int surface = lroundf(ry - 2 * ry * f.level);
+  bool sad = f.mood == M_SAD || f.mood == M_CRY, flat = f.mood == M_FLAT || f.mood == M_SULK;
+  int lx = lroundf(f.lookX), ly = lroundf(f.lookY);
+  int8_t wave[64];
+  if (!k.solid) for (int i = 0; i < 2 * rx + 1 && i < 64; i++) wave[i] = lroundf(1.6f * sinf(i * 0.32f + f.t / 170.0f + side));
+
+  for (int y = -ry + 1; y < ry; y++) {
+    int w = halfWidth(k.square, y, rx, ry);
+    if (w < 0) continue;
+    int sy = cy + y;
+    if (flat && y < -ry * 2 / 5) continue;
+    hline(g, cx - w, cx + w, sy, 1);
+    if (!k.solid && !(flat && y < -ry * 2 / 5 + 2)) {
+      int in = halfWidth(k.square, y, rx - 2, ry - 2);
+      if (in >= 0) {
+        if (y < surface - 2) hline(g, cx - in, cx + in, sy, 0);
+        else if (y <= surface + 2)
+          for (int x = -in; x <= in; x++) if (y <= surface + wave[x + rx]) g.drawPixel(cx + x, sy, 0);
+        // pupil: dark, with a bright ring where there is no water behind it
+        int py = y - ly, a = isqrt(pr * pr - py * py);
+        if (a >= 0) {
+          int b = isqrt((pr - 2) * (pr - 2) - py * py);
+          int l = max(lx - a, -in), r = min(lx + a, in);
+          bool dry = y < surface;
+          hline(g, cx + l, cx + r, sy, dry);
+          if (dry && b >= 0) hline(g, cx + max(lx - b, -in), cx + min(lx + b, in), sy, 0);
+        }
+      }
+    }
+    if (sad) {                                   // sloping lid: cut the outer corner away
+      int lim = (y + ry * 5 / 8) * 8 / 3;        // allowed distance towards the inner corner
+      for (int x = -w; x <= w; x++) {
+        int d = -side * x;
+        if (-d > lim) g.drawPixel(cx + x, sy, 0);
+        else if (-d > lim - 5 && !k.solid) g.drawPixel(cx + x, sy, 1);
+      }
+    }
+  }
+  if (f.blink > 0.4f) return;
+  if (k.solid) { g.fillCircle(cx + rx / 4, cy - ry * 2 / 5, 2, 0); return; }
+  g.fillCircle(cx + lx + pr * 3 / 8, cy + ly - pr * 3 / 8, pr * 3 / 8, 1);
+  g.fillCircle(cx + lx - pr * 2 / 5, cy + ly + pr * 2 / 5, pr / 6, 1);
+}
+
+static void drawEye(Adafruit_GFX &g, int cx, int cy, const Look &k, int rx, int ry, int pr, const Face &f, int side) {
+  int a = k.solid ? 12 : 18;                     // size of the drawn-on eyes
   switch (f.mood) {
-    case M_PROUD: case M_EXCITED:
-      for (int i = 0; i < 7; i++) { int w = sqrtf(49 - i * i) * 0.95f; g.drawFastHLine(cx - w, y - 1 + i, 2 * w + 1, 1); }
-      g.fillCircle(cx, y + 5, 2, 0);
+    case M_HAPPY: case M_SING: arc(g, cx, cy + 6, a, a - 1, true, 4); break;
+    case M_GIGGLE: {
+      int w = k.solid ? 9 : 15, h = k.solid ? 8 : 13;
+      thickLine(g, cx + side * w, cy - h, cx - side * w, cy, 4);
+      thickLine(g, cx - side * w, cy, cx + side * w, cy + h, 4);
       break;
-    case M_PUPPY:
-      for (int x = -6; x <= 6; x++) g.drawFastVLine(cx + x, y + 2 + 1.5f * sinf(x * 0.9f + f.t / 150.0f), 2, 1);
+    }
+    case M_HEART: {
+      int s = (k.solid ? 3 : 5) + ((f.t / 220) % 2);
+      drawHeart(g, cx - 7 * s / 2, cy - 3 * s, s);
       break;
-    case M_DRAMA: arc(g, cx, y + 7, 6, 5, PI, 2 * PI); break;
-    case M_HINT:  g.fillRect(cx - 3, y + 2, 8, 2, 1); break;
-    case M_ASK:   g.drawCircle(cx, y + 3, 3, 1); g.drawCircle(cx, y + 3, 2, 1); break;
-    case M_SLEEP: g.drawCircle(cx, y + 3, 2 + (f.t / 900) % 2, 1); break;
-    default:      // little cat mouth
-      arc(g, cx - 3.5f, y, 3.5f, 4, 0, PI);
-      arc(g, cx + 3.5f, y, 3.5f, 4, 0, PI);
+    }
+    case M_SLEEP: case M_YAWN: arc(g, cx, cy, k.solid ? 9 : 18, k.solid ? 6 : 9, false, 3); break;
+    case M_WINK: if (side > 0) { arc(g, cx, cy + 6, a, a - 3, true, 4); break; }   // else open
+    // fall through
+    default:
+      if (ry < 4) g.fillRect(cx - rx, cy, rx * 2, 3, 1);
+      else {
+        drawOpenEye(g, cx, cy, k, rx, ry, pr, f, side);
+        if (k.lashes && f.mood != M_SAD && f.mood != M_CRY && f.mood != M_FLAT && f.mood != M_SULK && ry > 12)
+          for (int i = 0; i < 3; i++) g.drawLine(cx + side * (rx - 3), cy - ry + 4 + i * 5, cx + side * (rx + 3), cy - ry + 1 + i * 5, 1);
+      }
+  }
+}
+
+static void drawMouth(Adafruit_GFX &g, int x, int y, const Face &f) {
+  switch (f.mood) {
+    case M_HAPPY: case M_HEART: case M_GIGGLE: case M_SING: {
+      int h = f.mood == M_SING ? 4 + (int)(f.t / 150 % 3) * 2 : 7;
+      for (int i = 0; i < h; i++) { int w = isqrt(49 - (i * 7 / h) * (i * 7 / h)); hline(g, x - w, x + w, y + i, 1); }
+      break;
+    }
+    case M_CRY: arc(g, x, y + 6, 6, 5, true, 2); break;
+    case M_SAD: for (int i = -7; i <= 7; i++) g.drawFastVLine(x + i, y + 3 + lroundf(1.6f * sinf(i * 0.9f + f.t / 140.0f)), 2, 1); break;
+    case M_FLAT: case M_SULK: g.fillRect(x - 4, y + 3, 9, 2, 1); break;
+    case M_YAWN: g.fillCircle(x, y + 3, 5, 1); break;
+    case M_ASK: case M_SLEEP: g.drawCircle(x, y + 3, 3, 1); g.drawCircle(x, y + 3, 2, 1); break;
+    default: arc(g, x - 4, y, 4, 4, false, 2); arc(g, x + 4, y, 4, 4, false, 2);
   }
 }
 
 void drawFace(Adafruit_GFX &g, const Face &f) {
-  float cx = 64 + f.dx, cy = 36 + f.dy;
-  float top = cy - 27 * (1 - f.squish);
-  drawBody(g, cx, cy, f.squish);
-  drawSprout(g, cx, top, f.level);
-  if (f.dot) g.fillRect(125, 0, 2, 2, 1);
+  if (!edge[0][0]) buildEdges();
+  const Look &k = LOOKS[f.look % LOOK_COUNT];
+  float fit = 1 - 0.16f * f.strip;
+  int rx = lroundf(k.rx * fit * (1 + f.squish)), ry = lroundf(k.ry * fit * (1 - f.squish));
+  int pr = lroundf(k.pupil * fit);
+  int cx = lroundf(64 + f.dx), cy = lroundf(31 - 9 * f.strip + f.dy + k.ry * f.squish * 0.8f);
+  int gap = lroundf(k.gap * (1 + f.squish * 0.3f));
+  int open = max(1, (int)lroundf(ry * (1 - f.blink)));
 
-  if (f.mood == M_SULK && (f.t / 1000) % 9 < 6) {        // back turned: bum tail, huffy lines
-    g.drawCircle(cx, cy + 15, 5, 1); g.drawCircle(cx, cy + 15, 4, 1);
-    if ((f.t / 700) % 2) {
-      g.drawLine(6, 14, 11, 19, 1); g.drawLine(3, 22, 9, 24, 1);
-      g.drawLine(122, 14, 117, 19, 1); g.drawLine(125, 22, 119, 24, 1);
-    }
-    return;
-  }
+  drawEye(g, cx - gap, cy, k, rx, open, pr, f, -1);
+  drawEye(g, cx + gap, cy, k, rx, open, pr, f, 1);
+  drawMouth(g, cx, cy + (k.solid ? 12 : ry * 5 / 8), f);
 
-  const float ex = 20, ey = cy - 3;
-  Face e = f;
-  if (f.mood == M_SULK) { e.mood = M_HINT; e.lookX = 6; }  // the peek
-  if (f.mood == M_LOVE || f.mood == M_PROUD) {
-    for (int s = -1; s <= 1; s += 2) arc(g, cx + s * ex, ey + 4, 10, 10, PI, 2 * PI);
-  } else if (f.mood == M_SLEEP) {
-    for (int s = -1; s <= 1; s += 2) arc(g, cx + s * ex, ey, 9, 6, 0, PI);
-  } else {
-    drawEye(g, cx - ex, ey, e, -1);
-    if (f.mood == M_WINK) arc(g, cx + ex, ey + 4, 10, 10, PI, 2 * PI);
-    else drawEye(g, cx + ex, ey, e, 1);
-  }
-
-  if (e.mood != M_HINT && f.mood != M_DRAMA) {            // blush
+  if (f.blush)
     for (int s = -1; s <= 1; s += 2)
-      for (int i = -1; i <= 1; i++) {
-        int x = cx + s * 37 + i * 4, y = cy + 9;
-        g.drawLine(x + 1, y, x - 1, y + 4, 1);
-      }
-  }
-  drawMouth(g, cx, cy + 12, e);
+      for (int i = -1; i <= 1; i++)
+        for (int w = 0; w < 2; w++) g.drawLine(cx + s * 53 + i * 4 + 1 + w, cy + 13, cx + s * 53 + i * 4 - 1 + w, cy + 17, 1);
 
-  if (f.mood == M_DRAMA) {
-    for (int s = -1; s <= 1; s += 2) {
-      int y = cy + 13 + (f.t / 60 + (s > 0 ? 6 : 0)) % 12;
-      g.fillCircle(cx + s * 30, y, 2, 1); g.drawPixel(cx + s * 30, y - 3, 1);
+  if (f.mood == M_CRY)
+    for (int s = -1; s <= 1; s += 2) g.fillCircle(cx + s * (gap + rx - 3), cy + ry / 2 + (f.t / 45 + (s > 0 ? 9 : 0)) % 18, 2, 1);
+
+  if (k.solid && f.mood != M_SLEEP)              // Mochi keeps its water in a drop
+    for (int j = 0; j < 14; j++) {
+      int w = j < 7 ? j * 3 / 4 : isqrt(30 - (j - 8) * (j - 8));
+      if (14 - j <= 14 * f.level) hline(g, 119 - w, 119 + w, 1 + j, 1);
+      else { g.drawPixel(119 - w, 1 + j, 1); g.drawPixel(119 + w, 1 + j, 1); }
     }
-  }
-  if (f.mood == M_LOVE) {
-    int k = (f.t / 60) % 24;
-    drawHeart(g, 3, 26 - k); drawHeart(g, 118, 26 - (k + 12) % 24);
-  }
+
   if (f.mood == M_SLEEP) {
-    int k = (f.t / 700) % 3;
-    g.setTextColor(1); g.setTextSize(1);
-    for (int i = 0; i <= k; i++) { g.setCursor(108 + i * 6, 14 - i * 6); g.print('z'); }
+    g.setFont(nullptr); g.setTextColor(1); g.setTextSize(1);
+    for (int i = 0; i <= (int)(f.t / 700 % 3); i++) { g.setCursor(108 + i * 6, 14 - i * 6); g.print('z'); }
   }
+  for (const Spark &s : f.sparks) {
+    if ((int32_t)(s.until - f.t) <= 0) continue;
+    int x = s.x, y = s.y;
+    if (s.kind == 'h') drawHeart(g, x, y, 1);
+    else if (s.kind == 's') { hline(g, x - 2, x + 2, y, 1); g.drawFastVLine(x, y - 2, 5, 1); }
+    else if (s.kind == 'n') { g.fillRect(x, y, 2, 7, 1); g.fillRect(x, y, 5, 2, 1); g.fillCircle(x - 1, y + 7, 2, 1); }
+    else g.fillCircle(x, y, 1, 1);
+  }
+  if (f.dot) g.fillRect(125, 0, 3, 3, 1);
 }
 
-// --- Big text: 10 characters x 4 lines per page ---
-const int TXT_COLS = 10, TXT_ROWS = 4;
+// ---------- text strip ----------
+const int STRIP_H = 17;
 
-// Copies one wrapped line into out and returns where the next one starts.
-static const char *wrapLine(const char *p, char *out) {
-  while (*p == ' ') p++;
-  int n = strlen(p), len = n;
-  if (n > TXT_COLS) {
-    len = TXT_COLS;
-    if (p[len] != ' ') {
-      int k = len;
-      while (k > 0 && p[k - 1] != ' ') k--;
-      if (k > 0) len = k;
-    }
-  }
-  memcpy(out, p, len); out[len] = 0;
-  const char *next = p + len;
-  while (len > 0 && out[len - 1] == ' ') out[--len] = 0;
-  while (*next == ' ') next++;
-  return next;
+int textWidth(const char *s) {
+  int w = 0;
+  for (; *s; s++) if (*s >= ' ' && *s <= '~') w += FreeSansBold9pt7bGlyphs[*s - ' '].xAdvance;
+  return w;
 }
-
-int textPages(const char *s) {
-  char b[TXT_COLS + 1]; int lines = 0;
-  while (*s) { s = wrapLine(s, b); if (*b) lines++; }
-  return lines ? (lines + TXT_ROWS - 1) / TXT_ROWS : 1;
+// How long a line stays up: long ones slide past, so they need more time.
+uint32_t textTime(const char *s) {
+  int w = textWidth(s);
+  return w > 126 ? 2100 + (w - 120) * 22 : 2700;
 }
-
-void drawTextPage(Adafruit_GFX &g, const char *s, int page) {
-  char b[TXT_ROWS][TXT_COLS + 1]; int line = 0, n = 0;
-  while (*s && n < TXT_ROWS) {
-    char tmp[TXT_COLS + 1];
-    s = wrapLine(s, tmp);
-    if (*tmp && line++ >= page * TXT_ROWS) strcpy(b[n++], tmp);
-  }
-  g.setTextSize(2); g.setTextColor(1); g.setTextWrap(false);
-  for (int i = 0; i < n; i++) {
-    g.setCursor(64 - (int)strlen(b[i]) * 6 + 1, 32 - n * 8 + i * 16 + 1);
-    g.print(b[i]);
-  }
-  g.setTextSize(1);
+void drawStrip(Adafruit_GFX &g, const char *s, uint32_t age, float show) {
+  int top = 64 - lroundf(STRIP_H * show);
+  if (top >= 64) return;
+  g.fillRect(0, top, 128, 64 - top, 0);
+  int w = textWidth(s), x = (128 - w) / 2;
+  if (w > 126) x = max(2 - (age > 900 ? (int)(age - 900) / 22 : 0), 124 - w);
+  g.setFont(&FreeSansBold9pt7b); g.setTextSize(1); g.setTextColor(1); g.setTextWrap(false);
+  g.setCursor(x, top + 13);
+  g.print(s);
+  g.setFont(nullptr);
+}
+void drawBar(Adafruit_GFX &g, float amount) {
+  g.fillRect(0, 64 - STRIP_H, 128, STRIP_H, 0);
+  g.drawRoundRect(4, 50, 120, 12, 4, 1);
+  g.fillRoundRect(6, 52, max(6, (int)(116 * min(amount, 1.0f))), 8, 3, 1);
 }

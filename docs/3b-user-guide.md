@@ -8,8 +8,8 @@ Congratulations, you have a pet. It's small, round and a little dramatic.
 
 | Do this | It means |
 |---|---|
-| **Tap, as much as you like** | Petting. Never sends anything. |
-| **Hold until the eyes are full and smiling, then let go** | "I drank" |
+| **Tap, as much as you like** | Petting. The more you tap, the happier it gets. |
+| **Hold until it says "Let go!"** | "I drank" |
 | **Tap exactly 3 times, then hold when it asks** | "My bottle is empty" |
 | **Keep holding for 5 seconds** | A little surprise. Touch again to hide it. |
 
@@ -21,11 +21,11 @@ A tiny square in the corner means the surprise is a new one.
 |---|---|---|
 | <img src="img/mood-full.png" width="150" alt="Happy"> | Happy | Nothing. You're doing great. |
 | <img src="img/mood-hint.png" width="150" alt="Unimpressed"> | Judging you | A sip |
-| <img src="img/mood-puppy.png" width="150" alt="Puppy eyes"> | Puppy eyes | A sip, please |
+| <img src="img/mood-sad.png" width="150" alt="Puppy eyes"> | Puppy eyes | A sip, please |
 | <img src="img/mood-drama.png" width="150" alt="Crying"> | Full drama | A sip, before it writes a will |
-| <img src="img/mood-sulk.png" width="150" alt="Back turned"> | Not talking to you | A sip. It'll forgive you instantly. |
-| <img src="img/mood-love.png" width="150" alt="Hearts"> | Loved | More petting |
-| <img src="img/mood-ask.png" width="150" alt="Asking"> | "Bottle empty?" | Hold for yes, tap for no |
+| <img src="img/mood-sulk.png" width="150" alt="Looking away"> | Not talking to you | A sip. It'll forgive you instantly. |
+| <img src="img/mood-heart.png" width="150" alt="Hearts"> | Loved | More petting |
+| <img src="img/mood-ask.png" width="150" alt="Asking"> | "Empty? Hold" | Hold for yes, tap for no |
 | <img src="img/mood-sleep.png" width="150" alt="Asleep"> | Asleep | A touch to wake up |
 
 Good morning tip: Bonda sleeps until your first touch of the day.

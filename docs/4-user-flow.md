@@ -31,7 +31,8 @@ flowchart TD
   F -- after work, untouched for 10 min --> S
 ```
 
-Times count from the last sip. A thirsty Bonda wiggles every 10 minutes.
+Times count from the last sip. A thirsty Bonda wiggles every 10 minutes. In between,
+it yawns, winks, sings or hops every 10 to 20 seconds and says something every 4 to 5 minutes.
 
 ## The refill
 
@@ -41,7 +42,7 @@ sequenceDiagram
   participant B as Bonda
   participant A as Refill person
   H->>B: 3 taps
-  B->>H: Bottle empty?
+  B->>H: Empty? Hold
   alt holds
     H->>B: hold and let go
     B->>A: phone buzzes
@@ -68,13 +69,13 @@ sequenceDiagram
 flowchart TD
   T[Touch] --> Q{How long?}
   Q -- quick tap --> C{How many in a row?}
-  C -- exactly 3 --> E[Bottle empty?]
+  C -- exactly 3 --> E["Empty? Hold"]
   C -- any other number --> L[Petting]
   Q -- 1.5 to 5 seconds --> W[I drank]
   Q -- 5 seconds or more --> O[Note of the day]
 ```
 
-If Bonda is asleep, the first touch only wakes it. If text is showing, a touch only hides it.
+If Bonda is asleep, the first touch only wakes it. If the note of the day is showing, a touch hides it.
 
 ## When the internet is down
 Bonda stays a pet: moods, petting and drinks still work. A bottle alert waits and is sent when Wi-Fi

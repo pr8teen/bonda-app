@@ -29,6 +29,8 @@ button:disabled{opacity:.45}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--water);outline-offset:2px}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .stack{display:grid;gap:10px}
+#looks button{padding:8px;background:var(--soft);color:var(--ink)}#looks button[aria-pressed=true]{background:var(--ink);color:#fff}
+#looks img{display:block;width:100%;border-radius:8px;margin-bottom:6px;image-rendering:pixelated}
 input,textarea{font:inherit;width:100%;border:2px solid var(--soft);border-radius:12px;padding:12px;background:#fff;color:var(--ink)}
 textarea{min-height:92px;resize:vertical}
 small{opacity:.8}
@@ -98,6 +100,10 @@ small{opacity:.8}
         <small id="noteInfo">She holds the pet for 5 seconds to read it. Sent after 6 pm, it counts for tomorrow.</small>
         <button>Send note</button>
       </form>
+      <div class="card stack">
+        <h2>Bonda's face</h2>
+        <div class="row" id="looks"></div>
+      </div>
       <form class="card stack" id="sayForm">
         <label for="say"><h2>Make Bonda say it now</h2></label>
         <input id="say" maxlength="80" placeholder="Oye Golendera, sip!">
@@ -180,6 +186,8 @@ async function act(btn, command, done) {
 }
 
 // ---------- screen ----------
+const LOOKS = ['Puddle', 'Boba', 'Mochi', 'Doe'];                 // same order as LOOKS in face.h
+$('looks').innerHTML = LOOKS.map((n, i) => `<button id="look${i}" aria-pressed="false"><img src="icons/face-${i}.png" alt="" width="128" height="64">${n}</button>`).join('');
 const MOUTH = { cat: 'M106 104q7 9 14 0 7 9 14 0', big: 'M104 102h32q-3 18-16 18t-16-18Z', sad: 'M108 114q12-14 24 0', flat: 'M112 108h16', o: 'M115 108a5 5 0 1 0 10 0 5 5 0 1 0-10 0' };
 function render() {
   if (!cfg) return;
@@ -207,6 +215,7 @@ function render() {
   $('drinks').textContent = s ? s.drinks : '–'; $('total').textContent = s ? s.total : '–';
   $('bottle').textContent = s && s.called ? 'Refill needed' : 'No refill needed';
   $('omw').disabled = $('cant').disabled = $('filled').disabled = !(s && s.called);
+  LOOKS.forEach((_, i) => $('look' + i).setAttribute('aria-pressed', !!s && s.face === i));
   $('seen').textContent = linked && online ? 'Bonda is online' : '';
 }
 
@@ -249,6 +258,7 @@ $('share').onclick = async () => {
 $('drank').onclick = e => act(e.target, 'drank', 'Gulp! Bonda knows.');
 $('empty').onclick = e => { if (confirm('Bottle empty? This calls for a refill.')) act(e.target, 'empty', 'Bonda is calling for a refill.'); };
 $('poke').onclick = e => act(e.target, 'poke', 'Poked!');
+LOOKS.forEach((n, i) => $('look' + i).onclick = e => act(e.currentTarget, 'face|' + i, `Bonda is wearing ${n}.`));
 $('omw').onclick = e => act(e.target, 'omw', 'Bonda is telling her.');
 $('cant').onclick = e => act(e.target, 'cant', 'Bonda will suggest a walk.');
 $('filled').onclick = e => act(e.target, 'filled', 'Refill done!');

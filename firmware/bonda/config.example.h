@@ -31,6 +31,7 @@
 
 #define MIN_TUMMY_FULL    10   // another drink sooner than this is "Tummy full!"
 #define MIN_NUDGE_EVERY   10   // how often a thirsty pet wiggles for attention
+#define MIN_CHAT          4    // says something by itself about this often
 #define MIN_REFILL_LOCK   45   // bottle alert unlocks by itself after this
 #define MAX_POKES_A_DAY   100  // keeps room in ntfy's daily limit for bottle alerts
 #define MIN_NO_REPLY      10   // no reply to a bottle alert: suggests a walk
@@ -38,6 +39,10 @@
 // Hold the pad during the start-up animation to open this Wi-Fi setup hotspot (192.168.4.1).
 #define PORTAL_SSID "Bonda-Setup"
 #define PORTAL_PASS "12345678"
+
+// Her birthday, for example 14 and 2 for 14 February. 0 = off.
+#define BIRTHDAY_DAY    0
+#define BIRTHDAY_MONTH  0
 
 #define SDA_PIN   8
 #define SCL_PIN   9

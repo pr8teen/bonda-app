@@ -32,6 +32,10 @@ but that bottle isn't counted. If you don't reply within 10 minutes, Bonda sugge
 - A new note replaces the old one.
 - No note today? Bonda picks a line of its own from `lines.h`.
 
+## Bonda's face
+Pick **Puddle**, **Boba**, **Mochi** or **Doe** and it changes on her desk right away. It remembers your choice
+after a restart.
+
 ## Make Bonda say it now
 Up to 80 characters, straight onto the screen. **Anyone near the desk can read it.** Keep private things
 in the note.

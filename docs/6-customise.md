@@ -5,7 +5,18 @@
 Change a file, press **Upload**, done.
 
 ## Words: `lines.h`
-Add or remove lines freely. Keep each under about 35 letters, with no emoji. `NERDY` lines can be longer.
+Add or remove lines freely, up to 48 in a list. About 14 letters fit at once; longer lines slide past. Plain
+letters only, no emoji.
+
+| List | When |
+|---|---|
+| `INSIDE`, `RANDOM_LINES`, `CUTE` | By itself, every few minutes |
+| `FAN` | By itself, about 1 line in 12 |
+| `MONTH_END` | Sometimes, in the last 7 days of the month |
+| `HINT`, `ROAST`, `SULK` | Getting thirsty |
+| `NOTES` | The 5 second hold, on days without a note from you |
+| `JK_DAY`, `HER_DAY` | 1 September, and the birthday in `config.h` |
+
 Names or jokes you don't want public belong only in your own copy, not in this repository.
 
 ## Timings: `config.h`
@@ -14,6 +25,7 @@ Names or jokes you don't want public belong only in your own copy, not in this r
 |---|---|---|
 | `MIN_HINT` / `MIN_PUPPY` / `MIN_DRAMA` / `MIN_SULK` | 40 / 60 / 90 / 120 | Minutes until each mood |
 | `MIN_NUDGE_EVERY` | 10 | Minutes between wiggles |
+| `MIN_CHAT` | 4 | Minutes between things it says by itself |
 | `MIN_TUMMY_FULL` | 10 | Drinks closer together than this don't count |
 | `MIN_NO_REPLY` | 10 | Minutes before it suggests a walk |
 | `MAX_POKES_A_DAY` | 100 | Keeps room in ntfy's daily limit for bottle alerts |
@@ -27,7 +39,8 @@ Changed `MIN_SULK`? The app's eyes use the same number: `SULK_MIN` in `index.htm
 `HOLD_MS` is the drink hold and `SECRET_MS` the long hold. Too fussy with 3 taps? Raise `TAP_PAUSE_MS`.
 
 ## Face: `face.h`
-`drawBody` is the shape, `drawEye` the water glasses, `drawMouth` the mouths, and `drawFace` puts it together.
+Choose a face in the app. To change one, edit its line in `LOOKS`: distance between the eyes, width, height and
+pupil size.
 
 ## The coaster
 When it's ready, the coaster code only needs to call two functions in `bonda.ino`:

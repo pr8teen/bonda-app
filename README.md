@@ -4,7 +4,7 @@
 
 **A tiny desk pet that gets thirsty when its human forgets to drink water.**
 
-<img src="docs/img/mood-full.png" width="230" alt="Bonda, happy, eyes full of water"> <img src="docs/img/mood-puppy.png" width="230" alt="Bonda with puppy eyes, half empty"> <img src="docs/img/mood-proud.png" width="230" alt="Bonda smiling after a drink">
+<img src="docs/img/mood-full.png" width="230" alt="Bonda, happy, eyes full of water"> <img src="docs/img/mood-hint.png" width="230" alt="Bonda looking unimpressed, half empty"> <img src="docs/img/mood-heart.png" width="230" alt="Bonda with heart eyes after petting">
 
 [**Open the app**](https://pr8teen.github.io/bonda-app/)
 

@@ -1,9 +1,10 @@
 // BONDA: a tiny pet that gets thirsty when its human does.
 // ESP32-C3 + 1.3" SH1106 OLED + TTP223 touch pad. Based on DeskBuddy by Edison Science Corner.
 //
-//   tap(s)              pet it
+//   tap                 pet it: smile, then giggles, then hearts
+//   7 taps              a surprise
 //   hold 1.5 s, let go  "I drank"
-//   exactly 3 taps      "Bottle empty?"  -> hold to confirm
+//   exactly 3 taps      "Empty? Hold"  -> hold to confirm, tap to cancel
 //   hold 5 s            secret note (any tap hides it at once)
 //
 // Settings: config.h   What it says: lines.h
@@ -15,6 +16,15 @@
 #include "face.h"
 #include "lines.h"
 #include "net.h"
+
+// So that a config.h from an older version still works.
+#ifndef MIN_CHAT
+#define MIN_CHAT 4
+#endif
+#ifndef BIRTHDAY_DAY
+#define BIRTHDAY_DAY 0
+#define BIRTHDAY_MONTH 0
+#endif
 
 Adafruit_SH1106G oled(128, 64, &Wire, -1);
 GestureReader touch;
@@ -39,20 +49,55 @@ uint32_t calledAt = 0, askUntil = 0;
 String note; int noteDay = -1; bool noteNew = false;
 
 Mood flash = M_HAPPY; uint32_t flashUntil = 0;          // short reaction on top of the mood
-String bubble; uint32_t bubbleAt = 0, bubbleFor = 0;    // big text
+Mood act = M_CALM; uint32_t actUntil = 0, nextAct = 8000;   // little things it does by itself
+String bubble; uint32_t bubbleAt = 0, bubbleFor = 0;    // text in the strip
 bool bubbleSecret = false;
-uint32_t moveUntil = 0, lastNudge = 0, nextBlink = 3000, blinkAt = 0, nextLook = 2000;
+uint32_t moveUntil = 0, lastNudge = 0, nextChat = 0, nextBlink = 3000, blinkAt = 0, nextLook = 2000;
 float lookToX = 0, lookToY = 0, squishV = 0;
 int stageBefore = 0;
 
-#define PICK(a) a[random(COUNT(a))]
+// ---------- lines ----------
+// Every list is dealt like a pack of cards: nothing repeats until the others had a turn.
+struct Deck { uint8_t order[48]; int left = 0; };
+const char *deal(Deck &d, const char *const *list, int n) {
+  n = min(n, 48);
+  if (!d.left) {
+    for (int i = 0; i < n; i++) d.order[i] = i;
+    for (int i = n - 1; i > 0; i--) { int j = random(i + 1); uint8_t t = d.order[i]; d.order[i] = d.order[j]; d.order[j] = t; }
+    d.left = n;
+  }
+  return list[d.order[--d.left]];
+}
+#define PICK(a) ([]() { static Deck d; return deal(d, a, COUNT(a)); }())
+
+const char *chatLine() {
+  if (clockSet()) {
+    time_t n = time(nullptr); struct tm d; localtime_r(&n, &d);
+    if (random(3) == 0) {
+      if (d.tm_mday == BIRTHDAY_DAY && d.tm_mon + 1 == BIRTHDAY_MONTH) return PICK(HER_DAY);
+      if (d.tm_mday == 1 && d.tm_mon == 8) return PICK(JK_DAY);
+    }
+    time_t week = n + 7 * 86400; struct tm w; localtime_r(&week, &w);
+    if (w.tm_mon != d.tm_mon && random(8) == 0) return PICK(MONTH_END);
+  }
+  int r = random(100);
+  return r < 8 ? PICK(FAN) : r < 45 ? PICK(INSIDE) : r < 80 ? PICK(RANDOM_LINES) : PICK(CUTE);
+}
 
 // ---------- small helpers ----------
+void burst(char kind, int n) {
+  for (int i = 0; i < SPARKS && n; i++) {
+    Spark &s = face.sparks[i];
+    if ((int32_t)(s.until - millis()) > 0) continue;
+    s = { kind, 20.0f + random(88), 34.0f + random(8), (random(50) - 25) / 1000.0f, -(35 + random(30)) / 1000.0f, millis() + 900 + random(400) };
+    n--;
+  }
+}
 void react(Mood m, uint32_t ms) { flash = m; flashUntil = millis() + ms; }
 void say(const String &s, uint32_t delayMs = 0, bool secret = false) {
   bubble = s; bubbleSecret = secret;
   bubbleAt = millis() + delayMs;
-  bubbleFor = textPages(s.c_str()) * (secret ? 3500 : 2500);
+  bubbleFor = textTime(s.c_str()) + (secret ? 1500 : 0);
 }
 bool talking() { return bubble.length() && (int32_t)(millis() - bubbleAt) >= 0; }
 int dayOf(time_t t) { struct tm d; localtime_r(&t, &d); return d.tm_year * 366 + d.tm_yday; }
@@ -68,8 +113,8 @@ int stage() {
 
 void sendState() {
   char b[200];
-  snprintf(b, sizeof b, "{\"last\":%lu,\"drinks\":%d,\"bottles\":%d,\"total\":%d,\"called\":%d,\"asleep\":%d,\"noteAt\":%lu}",
-           (unsigned long)lastDrinkEpoch, drinks, bottles, totalBottles, called, asleep, (unsigned long)noteAt);
+  snprintf(b, sizeof b, "{\"last\":%lu,\"drinks\":%d,\"bottles\":%d,\"total\":%d,\"called\":%d,\"asleep\":%d,\"noteAt\":%lu,\"face\":%d}",
+           (unsigned long)lastDrinkEpoch, drinks, bottles, totalBottles, called, asleep, (unsigned long)noteAt, face.look);
   tellApp(ROOM "/state", b, true);
 }
 void save() {
@@ -80,12 +125,13 @@ void save() {
 // ---------- things that happen ----------
 // The future coaster should call drank() and bottleEmpty() too.
 void drank() {
-  if (dryMin < MIN_TUMMY_FULL && drinks > 0) { react(M_PROUD, 2000); say(PICK(FULL), 600); return; }
+  if (dryMin < MIN_TUMMY_FULL && drinks > 0) { react(M_HAPPY, 2000); say(PICK(FULL), 600); return; }
   dryMin = 0; stageBefore = 0; drinks++;
   if (clockSet()) lastDrinkEpoch = time(nullptr);
-  react(M_PROUD, 4500);
+  react(M_HAPPY, 3500);
   moveUntil = millis() + 1500;
-  if (random(15) == 0) say(PICK(RARE), 1500); else say(PICK(DRANK), 1500);
+  burst('d', 8);
+  say(PICK(DRANK), 300);
   save(); sendState();
 }
 
@@ -93,7 +139,7 @@ void bottleEmpty() {
   if (called) { say("Already called!"); return; }
   called = true; replied = false; calledAt = millis();
   notify(false, "Bottle empty! Refill mission for you \xF0\x9F\x92\xA7");
-  react(M_EXCITED, 4000);
+  react(M_HAPPY, 4000);
   say("Refill called!", 800);
   sendState();
 }
@@ -103,7 +149,7 @@ void bottleFilled() {
   called = false; bottles++; totalBottles++;
   dryMin = min(dryMin, (float)MIN_HINT - 10);   // fresh start, but she still has to sip
   stageBefore = stage();
-  react(M_EXCITED, 5000); moveUntil = millis() + 2500;
+  react(M_HAPPY, 5000); moveUntil = millis() + 2500;
   say("Full bottle! Cheers", 1500);
   save(); sendState();
 }
@@ -113,7 +159,7 @@ void showSecret() {
   if (note.length() && !clockSet()) fresh = true;
   int day = clockSet() ? dayOf(time(nullptr)) : random(1000);
   react(M_WINK, 1500);
-  say(fresh ? note : String(NERDY[day % COUNT(NERDY)]), 1500, true);
+  say(fresh ? note : String(NOTES[day % COUNT(NOTES)]), 1500, true);
   noteNew = false;
 }
 
@@ -123,15 +169,15 @@ void fallAsleep() {
 }
 void wake() {
   bool newDay = clockSet() && today != dayOf(time(nullptr));
-  asleep = false; stageBefore = stage(); lastNudge = millis();
+  asleep = false; stageBefore = stage(); lastNudge = millis(); nextChat = millis() + 90000;
   if (newDay) {
     today = dayOf(time(nullptr)); drinks = bottles = pokes = 0;
     dryMin = 0; stageBefore = 0; lastDrinkEpoch = time(nullptr);
     called = false;
     save();
-    say(PICK(HELLO), 1200);
+    say(PICK(HELLO), 600);
   }
-  react(M_EXCITED, 3000); moveUntil = millis() + 1500;
+  react(M_HAPPY, 3000); moveUntil = millis() + 1500;
   sendState();
 }
 
@@ -162,52 +208,86 @@ void onMessage(const NetIn &m) {
 
   if (s == "poke") {                           // works while asleep too
     if (++pokes <= MAX_POKES_A_DAY) notify(true, PICK(POKES));
-    if (!asleep) { react(M_EXCITED, 1500); say("Poked him!", 300); }
+    if (!asleep) { react(M_HAPPY, 1500); say("Poked him!", 300); }
+    return;
+  }
+  if (s.startsWith("face|")) {
+    face.look = constrain((int)s.substring(5).toInt(), 0, LOOK_COUNT - 1);
+    store.putInt("face", face.look);
+    if (asleep) wake();
+    react(M_WINK, 1500); say("New look!");
+    sendState();
     return;
   }
   if (asleep) wake();
   if (s == "drank") drank();
   else if (s == "empty") bottleEmpty();
   else if (s == "filled") bottleFilled();
-  else if (s == "omw" && called) { replied = true; react(M_EXCITED, 6000); moveUntil = millis() + 3000; say("Refill incoming!", 1000); }
+  else if (s == "omw" && called) { replied = true; react(M_HAPPY, 6000); moveUntil = millis() + 3000; say("Refill incoming!", 1000); }
   else if (s == "cant" && called) { called = false; say("He's busy. Walk time?"); sendState(); }
-  else if (s.startsWith("say|")) { react(M_EXCITED, 2000); say(s.substring(4), 1000); }
+  else if (s.startsWith("say|")) { react(M_HAPPY, 2000); say(s.substring(4), 1000); }
 }
 
 // ---------- touch ----------
-void onTouch(uint32_t now) {
-  bool wasDown = touch.down;
-  Gesture g = touch.update(digitalRead(TOUCH_PIN), now);
-  if (touch.down && !wasDown) {
-    lastTouch = now;
-    if (asleep) { touch.swallow(); wake(); return; }
-    if (talking()) { bubble = ""; touch.swallow(); return; }   // any touch hides text instantly
-    squishV = 0.05;
+// The pad is watched by its own small task, so no tap is lost while the screen is being drawn.
+struct Edge { bool pin; uint32_t at; };
+static QueueHandle_t edges;
+void touchTask(void *) {
+  bool was = false;
+  for (;;) {
+    Edge e = { (bool)digitalRead(TOUCH_PIN), (uint32_t)millis() };
+    if (e.pin != was && xQueueSend(edges, &e, 0) == pdTRUE) was = e.pin;
+    vTaskDelay(pdMS_TO_TICKS(4));
   }
-  bool asking = askUntil && now < askUntil;
-  if (asking && touch.down) askUntil = now + 1500;             // do not time out mid-hold
+}
 
-  static const char *const names[] = { "", "tap", "3 taps", "hold", "long hold" };
+void fingerDown(uint32_t now) {
+  lastTouch = now;
+  if (asleep) { touch.swallow(); wake(); return; }
+  if (bubbleSecret && talking()) { bubble = ""; bubbleSecret = false; flashUntil = 0; touch.swallow(); return; }
+  if (askUntil) return;
+  // Something happens at once, and a bit more with every tap.
+  int n = touch.taps + 1;
+  react(n >= 5 ? M_HEART : n >= 3 ? M_GIGGLE : M_HAPPY, 900);
+  burst(n >= 5 ? 'h' : 's', 2);
+  squishV = 0.09f;
+}
+
+void onGesture(Gesture g, uint32_t now) {
+  static const char *const names[] = { "", "tap", "3 taps", "short hold", "hold", "long hold" };
   if (g != G_NONE) Serial.printf("[touch] %s\n", names[g]);
-
   switch (g) {
     case G_TAP:
-      if (asking) { askUntil = 0; touch.taps = 0; say("Ok, no refill"); break; }
-      react(M_LOVE, 1800);
-      if (touch.taps >= 5 && touch.taps % 5 == 0) say(PICK(PETTED));
+      if (askUntil) { askUntil = 0; touch.taps = 0; say("Ok, not empty"); break; }
+      if (touch.taps == 7) { say("OT7! Borahae"); burst('h', 10); moveUntil = now + 1500; }
+      else if (touch.taps == 2 || touch.taps % 5 == 0) say(PICK(PETTED));
       break;
     case G_TRIPLE:
       if (called) say("Already called!");
-      else { bubble = ""; flashUntil = 0; askUntil = now + 7000; }
+      else { flashUntil = 0; askUntil = now + 7000; say("Empty? Hold"); bubbleFor = 7000; }
       break;
+    case G_SHORT: if (askUntil) askUntil = now + 5000; say("Hold longer!"); break;
     case G_HOLD:
-      if (asking) { askUntil = 0; bottleEmpty(); } else drank();
-      break;
     case G_SECRET:
-      if (asking) { askUntil = 0; bottleEmpty(); } else showSecret();
+      if (askUntil) { askUntil = 0; bottleEmpty(); }
+      else if (g == G_HOLD) drank();
+      else showSecret();
       break;
     default: break;
   }
+}
+
+void feed(bool pin, uint32_t at) {
+  bool wasDown = touch.down;
+  Gesture g = touch.update(pin, at);
+  if (touch.down && !wasDown) fingerDown(at);
+  if (askUntil && touch.down) askUntil = at + 1500;             // do not time out mid-hold
+  onGesture(g, at);
+}
+void onTouch(uint32_t now) {
+  Edge e;
+  while (xQueueReceive(edges, &e, 0) == pdTRUE) { feed(touch.raw, e.at); feed(e.pin, e.at); }
+  feed(touch.raw, now);
 }
 
 // ---------- once per frame ----------
@@ -234,51 +314,72 @@ void live(uint32_t now, uint32_t dt) {
   int s = stage();
   bool worse = s > stageBefore;
   if (s && !askUntil && (worse || now - lastNudge > MIN_NUDGE_EVERY * MINUTE) && !talking()) {
-    lastNudge = now; moveUntil = now + 4000;
-    say(s == 1 ? PICK(HINT) : s == 2 ? PICK(PUPPY) : s == 3 ? PICK(DRAMA) : PICK(SULK), 4000);
+    lastNudge = now; moveUntil = now + 2500;
+    say(s == 1 ? PICK(HINT) : s < 4 ? PICK(ROAST) : PICK(SULK), 1500);
+    nextChat = max(nextChat, now + 60000);
   }
+  // Never just sits there: small moves often, a line now and then.
+  bool busy = askUntil || touch.down || now < flashUntil;
+  if (!busy && now > nextAct) {
+    nextAct = now + random(10000, 20000);
+    static const Mood acts[] = { M_CALM, M_YAWN, M_SING, M_HAPPY, M_WINK };
+    int i = random(COUNT(acts));
+    act = acts[i]; actUntil = now + (i ? 1900 : 0);
+    if (act == M_SING) burst('n', 4);
+    if (act == M_HAPPY) moveUntil = actUntil;
+    if (i == 0) { lookToX = random(2) ? 7 : -7; nextLook = now + 1500; }        // peeks at something
+  }
+  if (!busy && s < 4 && now > nextChat && !talking()) { nextChat = now + MIN_CHAT * MINUTE + random(60000); say(chatLine()); }
   stageBefore = s;
 }
 
-void animate(uint32_t now) {
+void animate(uint32_t now, uint32_t dt) {
   face.t = now;
   // Eyes drain slowly, refill quickly, and preview the refill while she holds.
-  float want = constrain(1 - dryMin / MIN_SULK, 0.0f, 1.0f);
   uint32_t held = touch.fired ? 0 : touch.heldMs(now);
-  bool asking = askUntil && now < askUntil;
-  bool filling = held > TAP_MAX_MS && !asking;
-  if (filling) want = max(want, min(1.0f, (held - TAP_MAX_MS) / (float)(HOLD_MS - TAP_MAX_MS)));
-  face.level += (want - face.level) * (filling ? 0.35f : 0.08f);
+  bool holding = held > TAP_MAX_MS;
+  float want = constrain(1 - dryMin / MIN_SULK, 0.0f, 1.0f);
+  if (holding && !askUntil) want = max(want, min(1.0f, held / (float)HOLD_MS));
+  face.level += (want - face.level) * (holding ? 0.3f : 0.12f);
 
-  static const Mood byStage[] = { M_HAPPY, M_HINT, M_PUPPY, M_DRAMA, M_SULK };
+  static const Mood byStage[] = { M_CALM, M_FLAT, M_SAD, M_CRY, M_SULK };
   if (asleep) face.mood = M_SLEEP;
-  else if (asking) face.mood = M_ASK;
-  else if (filling) face.mood = held >= HOLD_MS ? M_PROUD : M_HAPPY;
+  else if (holding) face.mood = held >= HOLD_MS ? M_HAPPY : askUntil ? M_ASK : M_CALM;
   else if (now < flashUntil) face.mood = flash;
+  else if (askUntil) face.mood = M_ASK;
+  else if (now < actUntil) face.mood = act;
   else face.mood = byStage[stage()];
+  face.blush = !asleep && now < flashUntil && (flash == M_HAPPY || flash == M_GIGGLE || flash == M_HEART);
 
-  if (now > nextBlink) { blinkAt = now; nextBlink = now + random(2000, 6000); }
+  if (now > nextBlink) { blinkAt = now; nextBlink = now + random(2000, 5500); }
   uint32_t b = now - blinkAt;
-  face.blink = b < 80 ? b / 80.0f : b < 180 ? 1 - (b - 80) / 100.0f : 0;
+  face.blink = b < 70 ? b / 70.0f : b < 150 ? 1 - (b - 70) / 80.0f : 0;
 
   if (now > nextLook) {
-    nextLook = now + random(700, 3000);
-    lookToX = random(3) ? 0 : random(-4, 5);
-    lookToY = face.mood == M_HINT || face.mood == M_PUPPY ? 4 : random(-2, 3);   // glances at the bottle
+    nextLook = now + random(700, 2900);
+    lookToX = random(2) ? 0 : random(-4, 5);
+    lookToY = stage() > 0 ? 4 : random(-2, 3);                // thirsty: glances down at the bottle
   }
-  face.lookX += (lookToX - face.lookX) * 0.2f;
-  face.lookY += (lookToY - face.lookY) * 0.2f;
+  if (stage() == 4) lookToX = 8;                              // sulking: looks away
+  face.lookX += (lookToX - face.lookX) * 0.25f;
+  face.lookY += (lookToY - face.lookY) * 0.25f;
 
-  // Jelly: a tap squashes it, then it wobbles back.
-  squishV += -face.squish * 0.18f; squishV *= 0.86f;
-  face.squish = constrain(face.squish + squishV, -0.15f, 0.22f);
+  // Jelly: flat while pressed, wobbles back when let go.
+  if (touch.down) { face.squish += (0.2f - face.squish) * 0.5f; squishV = 0; }
+  else {
+    squishV = (squishV - face.squish * 0.22f) * 0.82f;
+    face.squish = constrain(face.squish + squishV, -0.16f, 0.24f);
+  }
 
-  face.dx = sinf(now / 47000.0f * 2 * PI) * 2;               // slow drift against burn-in
-  face.dy = sinf(now / 900.0f) * 0.8f;                        // breathing
+  face.dx = sinf(now / 47000.0f * 2 * PI) * 2;                // slow drift against burn-in
+  face.dy = sinf(now / 700.0f) * 0.8f;
   if (now < moveUntil) {
-    if (stage() >= 2 && now >= flashUntil) face.dx += sinf(now / 45.0f) * 5;
-    else { face.dy -= fabsf(sinf(now / 130.0f)) * 5; }
+    face.dx += sinf(now / 60.0f) * 4;
+    face.dy -= fabsf(sinf(now / 110.0f)) * 4;
   }
+  for (Spark &p : face.sparks) { p.x += p.vx * dt; p.y += p.vy * dt; }
+  face.strip += ((talking() || holding ? 1 : 0) - face.strip) * 0.3f;
+  if (face.strip < 0.02f) face.strip = 0;
   face.dot = noteNew && !asleep;
 }
 
@@ -286,21 +387,25 @@ void draw(uint32_t now) {
   oled.clearDisplay();
   bool off = asleep && !workTime() && now - sleepAt > 60000;   // night: screen really off
   if (!off) {
-    if (askUntil && now < askUntil && (now / 1600) % 2) drawTextPage(oled, "Bottle empty? HOLD = yes", 0);
-    else if (talking()) {
-      uint32_t age = now - bubbleAt;
-      if (age >= bubbleFor) bubble = "";
-      else drawTextPage(oled, bubble.c_str(), age / (bubbleSecret ? 3500 : 2500));
-    }
-    if (!bubble.length() || !talking()) {
-      if (!(askUntil && now < askUntil && (now / 1600) % 2)) drawFace(oled, face);
+    drawFace(oled, face);
+    static String shown; static uint32_t shownAt;              // kept so the strip can slide away
+    uint32_t held = touch.fired ? 0 : touch.heldMs(now);
+    if (held > TAP_MAX_MS) {
+      if (held < HOLD_MS) drawBar(oled, held / (float)HOLD_MS);
+      else drawStrip(oled, "Let go!", 0, 1);
+    } else {
+      if (talking()) {
+        shown = bubble; shownAt = bubbleAt;
+        if (now - bubbleAt >= bubbleFor) { bubble = ""; bubbleSecret = false; }
+      }
+      if (face.strip > 0) drawStrip(oled, shown.c_str(), now - shownAt, face.strip);
     }
   }
   oled.display();
 
-  static int shown = -1;
+  static int light = -1;
   int level = asleep ? 1 : 180;
-  if (level != shown) { oled.setContrast(level); shown = level; }
+  if (level != light) { oled.setContrast(level); light = level; }
 }
 
 void setup() {
@@ -314,6 +419,8 @@ void setup() {
   oled.setTextColor(1);
 
   // Start-up: eyes fill with water. Holding the pad now opens Wi-Fi setup.
+  store.begin("bonda", false);
+  face.look = constrain((int)store.getInt("face", 3), 0, LOOK_COUNT - 1);
   uint32_t held = 0, start = millis(), prev = start;
   while (millis() - start < 3500 || held) {
     uint32_t now = millis();
@@ -329,12 +436,15 @@ void setup() {
     oled.clearDisplay(); drawFace(oled, face); oled.display();
   }
 
-  store.begin("bonda", false);
   lastDrinkEpoch = store.getUInt("last", 0); drinks = store.getInt("drinks", 0); bottles = store.getInt("bottles", 0);
   totalBottles = store.getInt("total", 0); today = store.getInt("day", -1);
   note = store.getString("note", ""); noteDay = store.getInt("noteDay", -1); noteAt = store.getUInt("noteAt", 0);
   Serial.println("[bonda] awake");
   randomSeed(esp_random());
+  nextChat = millis() + 90000;
+  edges = xQueueCreate(64, sizeof(Edge));
+  xTaskCreate(touchTask, "touch", 2048, nullptr, 5, nullptr);
+  vTaskPrioritySet(nullptr, 2);                // the face goes before the network
   lastTouch = lastNudge = millis();
   netStart();
 }
@@ -349,7 +459,11 @@ void loop() {
   NetIn in;
   if (xQueueReceive(inbox, &in, 0) == pdTRUE) onMessage(in);
   live(now, dt);
-  animate(now);
+  animate(now, dt);
   draw(now);
-  delay(5);
+
+  static uint32_t frames = 0, since = now;
+  frames++;
+  if (now - since >= 60000) { Serial.printf("[screen] %lu pictures a second\n", (unsigned long)(frames * 1000 / (now - since))); frames = 0; since = now; }
+  delay(2);
 }

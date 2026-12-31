@@ -80,13 +80,16 @@ each day starts with the first touch.
 
 | Do this | You should see |
 |---|---|
-| Tap once | It wakes up and greets you |
-| Tap a few times | Squish, hearts, happy eyes |
-| Hold 1.5 seconds, let go | Eyes fill, then "Gulp!" or similar. Again within 10 minutes: "Tummy full!" |
-| Tap 3 times, wait | "Bottle empty?" |
+| Touch it | It wakes up and greets you |
+| Tap once | An instant squish and a smile |
+| Keep tapping | Giggles, then heart eyes. 7 taps is a surprise. |
+| Hold 1.5 seconds until "Let go!", then let go | The eyes fill, then "Gulp!" or similar. Again within 10 minutes: "Tummy full!" |
+| Tap 3 times, wait | "Empty? Hold" |
 | Do nothing | It goes away, and nothing is sent |
-| Tap 3 times, wait, then hold 1.5 seconds and let go | "Refill called!" |
+| Tap 3 times, wait, then hold until "Let go!" | "Refill called!" |
 | Keep holding 5 seconds | A wink, then a note. Touch to hide it |
+
+Once a minute, Serial Monitor also shows how smooth it is: `[screen] 30 pictures a second` or so is good.
 
 **Don't want to wait 40 minutes to see it get thirsty?** In `config.h`, set `MIN_HINT 1`, `MIN_PUPPY 2`,
 `MIN_DRAMA 3`, `MIN_SULK 4`, then upload. Put back `40`, `60`, `90`, `120` when you're done.

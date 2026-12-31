@@ -38,7 +38,7 @@ thirsty**, and she takes care of it.
 |---|---|
 | How do we know she really drank? | We don't, and that's fine. One hold means "I drank", on trust. An empty bottle is the honest measure. |
 | She'll poke it for fun. Won't that spam alerts? | Taps are only petting. An empty bottle needs exactly 3 taps **and** a hold to confirm. Then it locks until the refill. |
-| The screen is tiny. What fits? | Two big eyes, a small mouth, and a few large words at a time. |
+| The screen is tiny. What fits? | Two giant eyes, a small mouth, and one line of big text underneath. |
 | Clock? Weather? | No. It's a pet, full time. |
 | What if she ignores it? | It gets dramatic, then sulks. One sip fixes everything. Funny, never guilt. |
 | Should the admin see every sip? | No. The admin app only shows the bottle. Care, not surveillance. |
